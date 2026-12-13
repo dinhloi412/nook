@@ -6,9 +6,9 @@ Stack gồm frontend Nginx và PocketBase 0.39.5, chạy dưới user không ph�
 
 - Thư mục: `/home/dinhloi/nook`
 - LAN: `http://192.168.1.14:8082`
-- Tên miền dự kiến: `https://nook.erp2026.dpdns.org`
+- Tên miền HTTPS: `https://nook.erp2026.dpdns.org`
 - Frontend tham gia network Docker `m720q-erp-clone_default` bằng alias `nook-web`, để Cloudflare Tunnel đang chạy truy cập được.
-- Origin của hostname mới trong Cloudflare Tunnel: **`http://nook-web:8080`**. Tạo route Published application/Public hostname cho `nook.erp2026.dpdns.org`; Cloudflare tạo DNS tương ứng. Không thay các hostname hiện có.
+- Origin trong Cloudflare Tunnel: **`http://nook-web:8080`**. Hostname `nook.erp2026.dpdns.org` có CNAME được proxy tới tunnel hiện có; các hostname ERP được giữ nguyên. HTTPS kết thúc tại Cloudflare, tunnel chuyển đến frontend qua mạng Docker.
 - PocketBase chỉ nằm trong network riêng của Nook, không publish cổng DB/admin ra host.
 
 ## Khởi chạy và cập nhật
@@ -41,3 +41,7 @@ chmod 600 backups/pb-data-backup.tar.gz
 ```
 
 Đặt tên file backup riêng theo ngày để giữ các bản cũ. Lưu thêm bản sao ngoài VPS. Frontend không chứa dữ liệu riêng và có thể build lại từ source.
+
+## Trạng thái kiểm tra khi triển khai
+
+Đã kiểm tra HTTPS 200 với chứng chỉ hợp lệ, `/api/health` trả healthy, thiết lập chủ đã đóng và API kho trả 401 khi chưa đăng nhập. Tài khoản, profile, lịch sử, 14 cuộn và 14 file ảnh đã đối chiếu khớp bản sao nguồn khi chuyển lên VPS. Tài khoản đăng nhập Nook được giữ nguyên; không dùng tài khoản SSH để đăng nhập ứng dụng.
