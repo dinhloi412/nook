@@ -8,6 +8,7 @@ import { SpoolPhoto } from './SpoolPhoto';
 import { Modal } from './Modal';
 import { ProductNotes } from './ProductNotes';
 import { ProductList } from './ProductList';
+import { CollectionHeader, CollectionToolbar } from './CollectionHeader';
 import { ProductShareDialog } from './ProductShareDialog';
 import type { ProductShareRepository } from './productSharing';
 
@@ -36,12 +37,12 @@ export function ProductsPage({userId,spools,repository,shareRepository}:{userId:
   const unknownUsages=viewing?.filaments.filter(f=>f.grams===null).length??0;
   const materials=[...new Set(items.flatMap(productMaterials))].sort();
   return <>
-    <div className="page-heading products-page-heading"><div><h1>Sản phẩm đã in</h1><p>Bộ sưu tập những điều bạn tạo nên.</p></div><div className="products-heading-actions"><button type="button" className="icon-button" aria-label="Cập nhật bộ sưu tập" title="Cập nhật bộ sưu tập" disabled={loading||busy} onClick={()=>void reload()}><RefreshCw size={18} aria-hidden="true"/></button><button className="button primary" disabled={loading||busy||Boolean(error)} onClick={()=>setEditor('new')}><Plus size={19} aria-hidden="true"/>Thêm sản phẩm</button></div></div>
+    <CollectionHeader title="Sản phẩm đã in" actions={<><button type="button" className="icon-button" aria-label="Cập nhật bộ sưu tập" title="Cập nhật bộ sưu tập" disabled={loading||busy} onClick={()=>void reload()}><RefreshCw size={18} aria-hidden="true"/></button><button className="button primary" disabled={loading||busy||Boolean(error)} onClick={()=>setEditor('new')}><Plus size={19} aria-hidden="true"/>Thêm sản phẩm</button></>}/>
     <section className="printed-collection" aria-label="Bộ sưu tập thành phẩm" aria-busy={loading||busy}>
       <h2 className="products-visually-hidden">Bộ sưu tập thành phẩm</h2>
       {error&&<div className="storage-warning" role="alert"><p>{error}</p><button className="button secondary" onClick={()=>void reload()}>Thử lại</button></div>}
       {loading?<div className="products-loading" role="status"><RefreshCw size={22} aria-hidden="true"/>Đang tải bộ sưu tập…</div>:!error&&<>
-        {items.length>0&&<div className="products-toolbar"><div className="products-filters"><label className="search-field"><Search size={19} aria-hidden="true"/><input aria-label="Tìm sản phẩm" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tìm sản phẩm…"/></label>{materials.length>1&&<select aria-label="Lọc chất liệu sản phẩm" value={material} onChange={e=>setMaterial(e.target.value)}><option value="all">Tất cả chất liệu</option>{materials.map(m=><option key={m}>{m}</option>)}</select>}</div><p className="product-result" role="status">{search||material!=='all'?`${filtered.length} / ${items.length}`:items.length} sản phẩm</p></div>}
+        {items.length>0&&<CollectionToolbar filters={<><label className="search-field"><Search size={19} aria-hidden="true"/><input aria-label="Tìm sản phẩm" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tìm sản phẩm…"/></label>{materials.length>1&&<select aria-label="Lọc chất liệu sản phẩm" value={material} onChange={e=>setMaterial(e.target.value)}><option value="all">Tất cả chất liệu</option>{materials.map(m=><option key={m}>{m}</option>)}</select>}</>} summary={<>{search||material!=='all'?`${filtered.length} / ${items.length}`:items.length} sản phẩm</>}/>}
         {filtered.length>0?<ProductList products={filtered} saving={busy} onView={setViewing} onShare={setSharing} onEdit={setEditor} onDelete={p=>{setDeleting(p);setDeleteError('');}}/>:<div className="empty-state"><Box size={42} strokeWidth={1.25} aria-hidden="true"/><h3>{items.length?'Chưa tìm thấy sản phẩm phù hợp':'Thành phẩm đầu tiên đang chờ bạn'}</h3><p>{items.length?'Thử từ khóa hoặc chất liệu khác.':'Thêm ảnh và lưu lại điều bạn đã tạo nên sau mỗi lần in.'}</p><button className="button primary" onClick={()=>{if(items.length){setQuery('');setMaterial('all');}else setEditor('new');}}>{items.length?'Xóa bộ lọc':'Thêm sản phẩm đầu tiên'}</button></div>}
       </>}
     </section>

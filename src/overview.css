@@ -33,7 +33,7 @@
 .overview-recent li { display: flex; justify-content: space-between; gap: 24px; padding: 14px 0; border-top: 1px solid var(--border); }
 .overview-recent li p { font-size: 13px; line-height: 1.7; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .overview-recent time { font-size: 12px; color: var(--text-secondary); white-space: nowrap; padding-top: 3px; }
-.overview-shell .little-card { display: none; }
+
 @media (max-width: 1100px) { .overview-app { grid-template-columns: 42px minmax(0,1fr) 17px; padding: 22px 18px; gap: 14px; }.overview-app-icon { width: 42px; height: 42px; }.overview-app h3 { font-size: 17px; } }
 @media (max-width: 760px) { .overview-apps { grid-template-columns: 1fr; gap: 14px; }.overview-app { min-height: 112px; }.overview-heading { gap: 18px; } }
 @media (max-width: 640px) {

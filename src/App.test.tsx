@@ -23,10 +23,13 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
 });
 afterEach(cleanup);
-it('keeps legacy inventory migration in inventory/settings and preserves the old browser backup',async()=>{
+it('keeps legacy inventory migration in settings and preserves the old browser backup',async()=>{
   const old=JSON.stringify(seed);localStorage.setItem(STORAGE_KEY,old);location.hash='products';
   const user=userEvent.setup();render(<App/>);
   await screen.findByRole('heading',{name:'Sản phẩm đã in'});
+  expect(screen.queryByRole('button',{name:/Chuyển kho cũ/})).toBeNull();
+  await user.click(screen.getByRole('link',{name:'Kho nhựa 3D'}));
+  expect(await screen.findByRole('heading',{name:'Kho nhựa 3D'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:/Chuyển kho cũ/})).toBeNull();
   await user.click(screen.getByRole('link',{name:'Cài đặt'}));
   expect(await screen.findByRole('button',{name:/Chuyển kho cũ/})).toBeTruthy();
@@ -120,6 +123,7 @@ it('filters low stock and restores saved data after remount', async () => {
 });
 it('preserves an unreadable legacy backup and shows a recovery message', () => {
   localStorage.setItem(STORAGE_KEY,'broken-json');
+  location.hash='settings';
   render(<App/>);
   expect(screen.getByRole('alert').textContent).toContain('Kho cũ trong trình duyệt không đọc được');
   expect(localStorage.getItem(STORAGE_KEY)).toBe('broken-json');
@@ -181,6 +185,7 @@ it('imports the old browser store only after confirmation and preserves its orig
   const user=userEvent.setup();
   const original=JSON.stringify(seed);localStorage.setItem(STORAGE_KEY,original);
   saved={revision:0,store:{version:1,name:'Owner',demo:false,spools:[],activities:[]}};
+  location.hash='settings';
   render(<App/>);
   await user.click(screen.getByRole('button',{name:'Chuyển kho cũ'}));
   expect(saved.store.spools.length).toBe(0);

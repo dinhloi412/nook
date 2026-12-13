@@ -12,5 +12,6 @@ import './products.css';
 import './overview.css';
 import './applications.css';
 import './product-sharing.css';
+import './collection-chrome.css';
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
