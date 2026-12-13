@@ -1,0 +1,61 @@
+:root {
+  --scrollbar-thumb: #7b8d80;
+  --scrollbar-thumb-hover: #587360;
+  --scrollbar-thumb-active: #365b45;
+}
+
+/* Preserve system scrollbars in Windows High Contrast and similar modes. */
+@media (forced-colors: none) {
+  :where(html, .sidebar, dialog, .modal-scroll, textarea) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  dialog {
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+
+  /* Chromium/Safari support rounded thumbs and pointer feedback. */
+  @supports selector(::-webkit-scrollbar) {
+    :where(html, .sidebar, dialog, .modal-scroll, textarea) {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    :where(html, .sidebar, dialog, .modal-scroll, textarea)::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+      background: transparent;
+    }
+
+    :where(html, .sidebar, dialog, .modal-scroll, textarea)::-webkit-scrollbar-track {
+      background: transparent;
+      margin-block: 8px;
+    }
+
+    .modal-scroll::-webkit-scrollbar-track {
+      margin-block: 16px;
+    }
+
+    :where(html, .sidebar, dialog, .modal-scroll, textarea)::-webkit-scrollbar-thumb {
+      background-color: var(--scrollbar-thumb);
+      background-clip: padding-box;
+      border: 2px solid transparent;
+      border-radius: 999px;
+      min-height: 40px;
+    }
+
+    :where(html, .sidebar, dialog, .modal-scroll, textarea)::-webkit-scrollbar-thumb:hover {
+      background-color: var(--scrollbar-thumb-hover);
+    }
+
+    :where(html, .sidebar, dialog, .modal-scroll, textarea)::-webkit-scrollbar-thumb:active {
+      background-color: var(--scrollbar-thumb-active);
+    }
+
+    :where(html, .sidebar, dialog, .modal-scroll, textarea)::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+  }
+}

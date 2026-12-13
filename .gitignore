@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.local
+
+# PocketBase binaries and private runtime data
+backend/bin/pocketbase
+backend/pb_data/*
+!backend/pb_data/.gitkeep
+*.tsbuildinfo
+
+# Local configuration and OS metadata
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+coverage/
