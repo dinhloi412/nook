@@ -94,3 +94,7 @@ Font Be Vietnam Pro tải từ Google Fonts, có font hệ thống dự phòng.
 - Migration `1797140100_spool_photos.js` bổ sung field ảnh, giữ nguyên dữ liệu kho hiện có.
 
 Có thể chạy thêm kiểm tra với ảnh JPEG trên máy bằng `NOOK_TEST_PHOTOS` (các đường dẫn ngăn bằng `|`) khi chạy `npm run test:db`. Ảnh thử chỉ được tải vào database tạm và dọn cùng DB thử.
+
+## Biểu tượng website
+
+`public/` chứa favicon SVG/ICO, Apple touch icon và icon manifest, dùng biểu tượng lưới từ logo Nook. Khi cần tạo lại PNG/ICO, chạy `python3 scripts/generate-icons.py` (chỉ dùng thư viện chuẩn Python). Web manifest hỗ trợ tên và icon khi lưu website ra màn hình chính.
