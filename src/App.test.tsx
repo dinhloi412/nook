@@ -23,6 +23,20 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
 });
 afterEach(cleanup);
+it('keeps inventory cards concise while retaining optional details in the editor', async () => {
+  const user = userEvent.setup();
+  const spool = saved.store.spools[0];
+  Object.assign(spool, { name: 'Hồng nhạt', colorName: 'Hồng nhạt', brand: 'Chưa xác định', material: 'Chưa xác định', location: 'Trong túi', notes: 'Ghi chú riêng của tôi' });
+  render(<App/>);
+  const card = within(screen.getByRole('heading', { name: 'Hồng nhạt' }).closest('article')!);
+  expect(card.queryByText('Chưa xác định')).toBeNull();
+  expect(card.queryByText('Trong túi')).toBeNull();
+  expect(card.queryByText('Ghi chú riêng của tôi')).toBeNull();
+  expect(card.getAllByText('Hồng nhạt')).toHaveLength(1);
+  await user.click(card.getByRole('button', { name: 'Chỉnh sửa Hồng nhạt' }));
+  expect(within(screen.getByRole('dialog')).getByDisplayValue('Ghi chú riêng của tôi')).toBeTruthy();
+  expect(within(screen.getByRole('dialog')).getByDisplayValue('Trong túi')).toBeTruthy();
+});
 it('adds, edits, consumes and deletes a spool, persisting the inventory', async () => {
   const user = userEvent.setup();
   render(<App/>);

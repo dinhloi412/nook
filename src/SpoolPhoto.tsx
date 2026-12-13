@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, RefreshCw } from 'lucide-react';
+import { Camera, RefreshCw, ZoomIn } from 'lucide-react';
 import type { PhotoRef } from './data';
 import { protectedPhotoUrl } from './photos';
 export function SpoolPhoto({ photo, name, full = false, onOpen }: { photo: PhotoRef; name: string; full?: boolean; onOpen?: () => void }) {
@@ -19,6 +19,6 @@ export function SpoolPhoto({ photo, name, full = false, onOpen }: { photo: Photo
   },[photo.recordId,photo.fileName,full,attempt]);
   const image=<img src={url} alt={`Ảnh thực tế ${name}`} decoding="async" onError={()=>{if(attempt===0)setAttempt(1);else setError('Chưa tải được ảnh.');}}/>;
   return <div className={`spool-photo ${full?'full':''}`} ref={host}>
-    {error?<div className="photo-state"><Camera size={24} aria-hidden="true"/><p>{error}</p><button type="button" className="text-button" onClick={()=>setAttempt(n=>n+1)}><RefreshCw size={15} aria-hidden="true"/>Tải lại ảnh</button></div>:url?(onOpen?<button type="button" className="photo-view-button" aria-label={`Xem ảnh ${name}`} onClick={onOpen}>{image}<span>Xem ảnh</span></button>:image):<div className="photo-state" role="status"><Camera size={24} aria-hidden="true"/><span>Đang tải ảnh…</span></div>}
+    {error?<div className="photo-state"><Camera size={24} aria-hidden="true"/><p>{error}</p><button type="button" className="text-button" onClick={()=>setAttempt(n=>n+1)}><RefreshCw size={15} aria-hidden="true"/>Tải lại ảnh</button></div>:url?(onOpen?<button type="button" className="photo-view-button" aria-label={`Xem ảnh ${name}`} onClick={onOpen}>{image}<span aria-hidden="true"><ZoomIn size={18}/></span></button>:image):<div className="photo-state" role="status"><Camera size={24} aria-hidden="true"/><span>Đang tải ảnh…</span></div>}
   </div>;
 }
