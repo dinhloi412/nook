@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, cp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
 let dir,child,base,token,otherToken,adminToken;
@@ -17,7 +17,7 @@ before(async()=>{
   await writeFile(join(dir,'migrations/1797140001_test_admin.js'),`migrate(app=>{const r=new Record(app.findCollectionByNameOrId('_superusers'));r.set('email','db-test-admin@example.test');r.setPassword(${JSON.stringify(password)});app.save(r);});`,{mode:0o600});
   await mkdir(join(dir,'public'));
   const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));base=`http://127.0.0.1:${port}`;
-  child=spawn(resolve('backend/bin/pocketbase'),['serve','--hooksWatch=false',`--http=127.0.0.1:${port}`,`--dir=${join(dir,'data')}`,`--migrationsDir=${join(dir,'migrations')}`,`--hooksDir=${resolve('backend/pb_hooks')}`,`--publicDir=${join(dir,'public')}`],{stdio:'ignore'});
+  child=spawn(resolve('backend/bin/pocketbase'),['serve','--dev='+Boolean(process.env.NOOK_TEST_DEBUG),'--hooksWatch=false',`--http=127.0.0.1:${port}`,`--dir=${join(dir,'data')}`,`--migrationsDir=${join(dir,'migrations')}`,`--hooksDir=${resolve('backend/pb_hooks')}`,`--publicDir=${join(dir,'public')}`],{stdio:process.env.NOOK_TEST_DEBUG?'inherit':'ignore'});
   for(let i=0;i<100;i++){try{const r=await request('/api/nook/setup');if(r.status===200)return;}catch{}if(child.exitCode!==null)throw new Error('Test PocketBase process exited before ready');await new Promise(r=>setTimeout(r,100));}throw new Error('Test PocketBase did not start');
 }, {timeout:20000});
 after(async()=>{if(child&&child.exitCode===null){child.kill('SIGINT');await new Promise(r=>child.once('exit',r));}if(dir)await rm(dir,{recursive:true,force:true});});
@@ -71,7 +71,7 @@ test('records and account setup survive a backend restart',async()=>{
   const before=(await request('/api/nook/store','GET',undefined,token)).data;
   const port=new URL(base).port;
   const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill('SIGINT');await stopped;
-  child=spawn(resolve('backend/bin/pocketbase'),['serve','--hooksWatch=false',`--http=127.0.0.1:${port}`,`--dir=${join(dir,'data')}`,`--migrationsDir=${join(dir,'migrations')}`,`--hooksDir=${resolve('backend/pb_hooks')}`,`--publicDir=${join(dir,'public')}`],{stdio:'ignore'});
+  child=spawn(resolve('backend/bin/pocketbase'),['serve','--dev='+Boolean(process.env.NOOK_TEST_DEBUG),'--hooksWatch=false',`--http=127.0.0.1:${port}`,`--dir=${join(dir,'data')}`,`--migrationsDir=${join(dir,'migrations')}`,`--hooksDir=${resolve('backend/pb_hooks')}`,`--publicDir=${join(dir,'public')}`],{stdio:process.env.NOOK_TEST_DEBUG?'inherit':'ignore'});
   let healthy=false;
   for(let i=0;i<100;i++){try{const r=await request('/api/nook/setup');if(r.status===200){assert.equal(r.data.needsSetup,false);healthy=true;break;}}catch{}await new Promise(r=>setTimeout(r,50));}
   assert.equal(healthy,true);
@@ -114,4 +114,124 @@ test('camera JPEG files upload and produce protected thumbnails',{skip:!process.
     const thumbnail=await fetch(`${base}/api/files/nook_spools/${photo.recordId}/${photo.fileName}?thumb=800x600f&token=${fileToken}`);
     assert.equal(thumbnail.status,200);assert.ok((await thumbnail.arrayBuffer()).byteLength>0);
   }
+});
+
+test('printed products persist independently, enforce ownership/revisions and protect uploaded photos', async()=>{
+  const before=(await request('/api/nook/store','GET',undefined,token)).data;
+  const draft={name:'Chậu cây mini',material:'PLA',spoolId:spool.id,weight:85.5,printedAt:'2026-12-13',notes:'Layer 0.2 mm'};
+  assert.equal((await request('/api/nook/products')).status,401);
+  assert.equal((await request('/api/nook/products','POST',{product:draft})).status,401);
+  assert.equal((await request('/api/nook/products','POST',{product:{...draft,printedAt:'2026-02-31'}},token)).status,400);
+  assert.equal((await request('/api/nook/products','POST',{product:{...draft,weight:-1}},token)).status,400);
+  assert.equal((await request('/api/nook/products','POST',{product:{...draft,spoolId:'missing-spool'}},token)).status,400);
+  assert.equal((await request('/api/nook/products','POST',{product:draft},otherToken)).status,400);
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64');
+  const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photo',new Blob([png],{type:'image/png'}),'product.png');
+  const created=await fetch(base+'/api/nook/products',{method:'POST',headers:{Authorization:token},body:form});
+  let product=await created.json();assert.equal(created.status,201,JSON.stringify(product));assert.equal(product.revision,0);assert.ok(product.photo);
+  assert.equal((await request('/api/nook/products','GET',undefined,token)).data.items[0].name,draft.name);
+  assert.deepEqual((await request('/api/nook/products','GET',undefined,otherToken)).data.items,[]);
+  const foreignEdit=await request('/api/nook/products/'+product.id,'PUT',{product:draft,revision:0},otherToken);assert.equal(foreignEdit.status,404,JSON.stringify(foreignEdit.data));
+  assert.equal((await request('/api/nook/products/'+product.id,'DELETE',{revision:0},otherToken)).status,404);
+  assert.equal((await request('/api/collections/nook_products/records/'+product.id,'PATCH',{name:'Bypass'},token)).status,403);
+  const filePath=`/api/files/nook_products/${product.id}/${product.photo.fileName}`;
+  assert.notEqual((await fetch(base+filePath)).status,200);
+  const ownerFileToken=(await request('/api/files/token','POST',{},token)).data.token;
+  const otherFileToken=(await request('/api/files/token','POST',{},otherToken)).data.token;
+  assert.equal((await fetch(base+filePath+'?token='+ownerFileToken)).status,200);
+  assert.notEqual((await fetch(base+filePath+'?token='+otherFileToken)).status,200);
+  const invalidPhoto=new FormData();invalidPhoto.set('product',JSON.stringify(draft));invalidPhoto.set('revision','0');invalidPhoto.set('photo',new Blob(['not an image'],{type:'image/png'}),'bad.png');
+  assert.equal((await fetch(base+'/api/nook/products/'+product.id,{method:'PUT',headers:{Authorization:token},body:invalidPhoto})).status,400);
+  assert.equal((await request('/api/nook/products','GET',undefined,token)).data.items[0].revision,0);
+  const results=await Promise.all(['Bản A','Bản B'].map(name=>request('/api/nook/products/'+product.id,'PUT',{product:{...draft,name},revision:0},token)));
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  product=results.find(r=>r.status===200).data;assert.equal(product.revision,1);assert.ok(product.photo);
+  assert.equal((await request('/api/nook/products/'+product.id,'DELETE',{revision:0},token)).status,409);
+  const removedPhoto=await request('/api/nook/products/'+product.id,'PUT',{product:{...draft,name:product.name},revision:product.revision,removePhoto:true},token);
+  assert.equal(removedPhoto.status,200);product=removedPhoto.data;assert.equal(product.photo,null);
+  assert.notEqual((await fetch(base+filePath+'?token='+ownerFileToken)).status,200);
+  const deleted=await fetch(base+'/api/nook/products/'+product.id,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:product.revision})});
+  assert.equal(deleted.status,204);
+  assert.deepEqual((await request('/api/nook/products','GET',undefined,token)).data.items,[]);
+  assert.deepEqual((await request('/api/nook/store','GET',undefined,token)).data,before);
+});
+
+test('a product combines owned spools, keeps historical snapshots and never consumes inventory',async()=>{
+  const original=(await request('/api/nook/store','GET',undefined,token)).data;
+  const second={...spool,id:'product-second-spool',name:'Red PETG',material:'PETG',color:'#aa2233',colorName:'Đỏ'};
+  const stocked=await request('/api/nook/store','PUT',{revision:original.revision,store:{...original.store,spools:[...original.store.spools,second]}},token);assert.equal(stocked.status,200);
+  const baseline=stocked.data;
+  const draft={name:'Multi-color model',material:'Chưa xác định',filaments:[{spoolId:spool.id,grams:70,name:'Forged name'},{spoolId:second.id,grams:15.5}],weight:80,printedAt:'2026-12-13',notes:'Support weight is separate from finished weight'};
+  const created=await request('/api/nook/products','POST',{product:draft},token);assert.equal(created.status,201,JSON.stringify(created.data));
+  let product=created.data;assert.equal(product.filaments.length,2);assert.equal(product.material,'Kết hợp');assert.equal(product.spoolId,'');
+  assert.equal(product.filaments[0].name,baseline.store.spools[0].name);assert.equal(product.filaments[1].material,'PETG');
+  assert.deepEqual(product.filaments.map(f=>f.grams),[70,15.5]);
+  for(const filaments of [[{spoolId:spool.id,grams:0}],[{spoolId:spool.id,grams:-1}],[{spoolId:spool.id,grams:1},{spoolId:spool.id,grams:2}],[{spoolId:'not-owned',grams:1}]]){
+    assert.equal((await request('/api/nook/products','POST',{product:{...draft,filaments}},token)).status,400);
+  }
+  const {filaments,...legacyDraft}=draft;
+  assert.equal((await request('/api/nook/products/'+product.id,'PUT',{product:{...legacyDraft,spoolId:''},revision:product.revision},token)).status,409);
+  assert.deepEqual((await request('/api/nook/store','GET',undefined,token)).data,baseline);
+  const deletedSpool=await request('/api/nook/store','PUT',{revision:baseline.revision,store:{...baseline.store,spools:baseline.store.spools.filter(s=>s.id!==second.id)}},token);assert.equal(deletedSpool.status,200);
+  const edited=await request('/api/nook/products/'+product.id,'PUT',{revision:product.revision,product:{...draft,filaments:[{spoolId:spool.id,grams:null},{spoolId:second.id,grams:20}]}},token);assert.equal(edited.status,200,JSON.stringify(edited.data));
+  product=edited.data;assert.equal(product.filaments[1].name,second.name);assert.equal(product.filaments[0].grams,null);
+  assert.equal((await request('/api/nook/products','POST',{product:draft},token)).status,400);
+  assert.deepEqual((await request('/api/nook/store','GET',undefined,token)).data,deletedSpool.data);
+  const removed=await fetch(base+'/api/nook/products/'+product.id,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:product.revision})});assert.equal(removed.status,204);
+});
+
+test('multi-spool migration preserves legacy product names, photos and unknown per-spool weight',async()=>{
+  const isolated=join(dir,'legacy-migration');await mkdir(join(isolated,'migrations'),{recursive:true});
+  for(const name of ['1797140000_nook.js','1797140100_spool_photos.js','1797147000_printed_products.js','1797147100_product_filaments.js'])await cp(resolve('backend/pb_migrations',name),join(isolated,'migrations',name));
+  const photoPath=join(isolated,'legacy.png');await writeFile(photoPath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64'));
+  await writeFile(join(isolated,'migrations/1797147050_seed_legacy.js'),`migrate(app=>{
+    const owner=new Record(app.findCollectionByNameOrId('nook_users'));owner.set('email','legacy@example.test');owner.setPassword(${JSON.stringify(password)});app.save(owner);
+    const spool=new Record(app.findCollectionByNameOrId('nook_spools'));spool.set('owner',owner.id);spool.set('externalId','legacy-spool');spool.set('name','Original white PLA');spool.set('material','PLA');spool.set('color','#ffffff');spool.set('colorName','White');app.save(spool);
+    const product=new Record(app.findCollectionByNameOrId('nook_products'));for(const [key,value] of Object.entries({owner:owner.id,name:'Legacy model',material:'PLA',spoolId:'legacy-spool',notes:'Keep this note',weight:25,printedAt:'2026-12-13',createdAt:'2026-12-13T00:00:00Z',revision:4}))product.set(key,value);product.set('photo',$filesystem.fileFromPath(${JSON.stringify(photoPath)}));app.save(product);
+    const unlinked=new Record(app.findCollectionByNameOrId('nook_products'));for(const [key,value] of Object.entries({owner:owner.id,name:'Unlinked model',material:'PETG',spoolId:'',notes:'Unknown materials',weight:0,printedAt:'2026-12-13',createdAt:'2026-12-13T00:00:00Z',revision:0}))unlinked.set(key,value);app.save(unlinked);
+  });`,{mode:0o600});
+  await writeFile(join(isolated,'migrations/1797147200_verify_legacy.js'),`migrate(app=>{
+    const r=app.findRecordsByFilter('nook_products','name = \"Legacy model\"','',1,0)[0];const f=JSON.parse(r.getString('filaments'));
+    if(r.getString('name')!=='Legacy model'||r.getString('notes')!=='Keep this note'||r.getFloat('weight')!==25||!r.getString('photo')||r.getInt('revision')!==5||f.length!==1||f[0].name!=='Original white PLA'||f[0].grams!==null)throw new Error('Legacy product did not migrate safely');
+    const unlinked=app.findRecordsByFilter('nook_products','name = \"Unlinked model\"','',1,0)[0];if(JSON.parse(unlinked.getString('filaments')).length!==0||unlinked.getString('notes')!=='Unknown materials')throw new Error('Unlinked product did not migrate safely');
+  });`);
+  execFileSync(resolve('backend/bin/pocketbase'),['migrate','up',`--dir=${join(isolated,'data')}`,`--migrationsDir=${join(isolated,'migrations')}`,`--hooksDir=${resolve('backend/pb_hooks')}`],{stdio:'pipe',timeout:15000});
+});
+
+test('product sharing publishes a neutral preview with scoped photos, owner controls and revocable links',async()=>{
+  const before=(await request('/api/nook/store','GET',undefined,token)).data;
+  const source='https://makerworld.com/en/models/3498348-test#profileId-3996176';
+  const draft={name:'Ornament <script>alert(1)</script>',material:'PLA',filaments:[{spoolId:spool.id,grams:17}],weight:12.5,printedAt:'2026-12-13',notes:'PRIVATE_NOTE owner@example.test '+source};
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64');
+  const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photo',new Blob([png],{type:'image/png'}),'shared-product.png');
+  const created=await fetch(base+'/api/nook/products',{method:'POST',headers:{Authorization:token},body:form});
+  const product=await created.json();assert.equal(created.status,201,JSON.stringify(product));
+  const endpoint='/api/nook/products/'+product.id+'/share';
+  assert.equal((await request(endpoint)).status,401);
+  assert.equal((await request(endpoint,'POST')).status,401);
+  for(const method of ['GET','POST','DELETE'])assert.equal((await request(endpoint,method,undefined,otherToken)).status,404);
+  assert.deepEqual((await request(endpoint,'GET',undefined,token)).data,{path:null});
+  const enabled=await request(endpoint,'POST',undefined,token);assert.equal(enabled.status,200,JSON.stringify(enabled.data));
+  const path=enabled.data.path;assert.match(path,/^\/s\/[a-zA-Z0-9]{40}$/);
+  assert.equal((await request(endpoint,'POST',undefined,token)).data.path,path);
+  assert.equal((await request('/api/collections/nook_product_shares/records','GET',undefined,token)).status,403);
+  const preview=await fetch(base+path);const html=await preview.text();assert.equal(preview.status,200,html);
+  assert.match(preview.headers.get('content-type'),/text\/html/);assert.equal(preview.headers.get('cache-control'),'no-store');
+  assert.ok(html.includes('12,5 g'));assert.match(html,/og:title/);assert.match(html,/og:image/);assert.ok(html.includes(base+path+'/image'));
+  assert.ok(html.includes('Ornament &lt;script&gt;alert(1)&lt;/script&gt;'));assert.ok(!html.includes(source));assert.ok(!html.includes('Mẫu thiết kế'));assert.ok(!html.includes('makerworld.com'));
+  for(const privateValue of ['<script>','PRIVATE_NOTE','owner@example.test',spool.id,product.id,'Nook','nook','authorization','pb_auth'])assert.ok(!html.includes(privateValue),privateValue);
+  const image=await fetch(base+path+'/image');assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/image\/png/);
+  assert.equal(image.headers.get('cache-control'),'no-store');assert.deepEqual(Buffer.from(await image.arrayBuffer()),png);
+  assert.notEqual((await fetch(base+`/api/files/nook_products/${product.id}/${product.photo.fileName}`)).status,200);
+  const missing=await fetch(base+'/s/'+'x'.repeat(40));assert.equal(missing.status,404);assert.match(await missing.text(),/Liên kết không còn khả dụng/);
+  const forwarded=await fetch(base+path,{headers:{'X-Forwarded-Proto':'https'}});const forwardedHTML=await forwarded.text();assert.ok(forwardedHTML.includes(base.replace('http:','https:')+path),forwardedHTML.match(/og:url[^>]+/)?.[0]||forwardedHTML);
+  assert.deepEqual((await request(endpoint,'DELETE',undefined,token)).data,{path:null});
+  assert.equal((await fetch(base+path)).status,404);assert.equal((await fetch(base+path+'/image')).status,404);
+  const next=(await request(endpoint,'POST',undefined,token)).data.path;assert.notEqual(next,path);assert.equal((await fetch(base+next)).status,200);
+  const current=(await request('/api/nook/products','GET',undefined,token)).data.items.find(p=>p.id===product.id);assert.equal(current.revision,product.revision);assert.equal(current.notes,draft.notes);
+  const edited=await request('/api/nook/products/'+product.id,'PUT',{revision:product.revision,product:{...draft,name:'Updated ornament',material:'Chưa xác định',filaments:[],weight:0},removePhoto:true},token);assert.equal(edited.status,200);
+  const updatedHTML=await (await fetch(base+next)).text();assert.ok(updatedHTML.includes('Updated ornament'));assert.ok(!updatedHTML.includes('og:image'));assert.ok(!updatedHTML.includes('Chưa xác định'));assert.equal((await fetch(base+next+'/image')).status,404);
+  const removed=await fetch(base+'/api/nook/products/'+product.id,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:edited.data.revision})});assert.equal(removed.status,204);
+  assert.equal((await fetch(base+next)).status,404);assert.equal((await fetch(base+next+'/image')).status,404);
+  assert.deepEqual((await request('/api/nook/store','GET',undefined,token)).data,before);
 });

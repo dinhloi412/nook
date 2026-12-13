@@ -23,6 +23,31 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
 });
 afterEach(cleanup);
+it('keeps legacy inventory migration in inventory/settings and preserves the old browser backup',async()=>{
+  const old=JSON.stringify(seed);localStorage.setItem(STORAGE_KEY,old);location.hash='products';
+  const user=userEvent.setup();render(<App/>);
+  await screen.findByRole('heading',{name:'Sản phẩm đã in'});
+  expect(screen.queryByRole('button',{name:/Chuyển kho cũ/})).toBeNull();
+  await user.click(screen.getByRole('link',{name:'Cài đặt'}));
+  expect(await screen.findByRole('button',{name:/Chuyển kho cũ/})).toBeTruthy();
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(old);
+  expect(saved.revision).toBe(0);
+});
+it('opens quick add from the concise overview and routes low-stock attention to the filtered inventory',async()=>{
+  location.hash='home';const user=userEvent.setup();render(<App/>);
+  expect(screen.getByRole('heading',{name:'Chào bạn.'})).toBeTruthy();
+  expect(screen.getByRole('link',{name:'Mở Kho nhựa 3D'}).getAttribute('href')).toBe('#filament');
+  expect(screen.getByRole('link',{name:'Mở Sản phẩm đã in'}).getAttribute('href')).toBe('#products');
+  expect(screen.queryByText('Ý tưởng tương lai')).toBeNull();
+  expect(screen.queryByText('Một chút tổng quan')).toBeNull();
+  await user.click(screen.getByRole('button',{name:'Thêm cuộn nhựa'}));
+  expect(screen.getByRole('dialog',{name:'Thêm cuộn nhựa'})).toBeTruthy();
+  await user.click(within(screen.getByRole('dialog')).getByRole('button',{name:'Hủy'}));
+  await user.click(screen.getByRole('button',{name:'Kiểm tra'}));
+  await screen.findByRole('heading',{name:'Burnt Orange'});
+  expect(screen.queryByRole('heading',{name:'Matte Ivory'})).toBeNull();
+  expect(saved.revision).toBe(0);
+});
 it('defaults to a list and remembers the chosen view without changing inventory or filters', async () => {
   const user = userEvent.setup();
   const { unmount } = render(<App/>);

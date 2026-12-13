@@ -2,6 +2,7 @@ import { pb } from './api';
 import type { PhotoRef } from './data';
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 export const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp';
+export type PhotoCollection = 'nook_spools' | 'nook_products';
 export function validatePhotoFile(file: File): string {
   if (!['image/jpeg','image/png','image/webp'].includes(file.type)) return 'Chọn ảnh JPG, PNG hoặc WebP. Nếu ảnh là HEIC, hãy xuất sang JPG trước.';
   if (file.size > PHOTO_MAX_BYTES) return 'Ảnh vượt quá 10 MB. Vui lòng chọn ảnh nhỏ hơn.';
@@ -23,7 +24,7 @@ async function fileToken(force: boolean): Promise<string> {
   pending = { owner, promise };
   try { return await promise; } finally { if (pending?.promise === promise) pending = null; }
 }
-export async function protectedPhotoUrl(photo: PhotoRef, full = false, refresh = false): Promise<string> {
+export async function protectedPhotoUrl(photo: PhotoRef, full = false, refresh = false, collection: PhotoCollection = 'nook_spools'): Promise<string> {
   const token = await fileToken(refresh);
-  return pb.files.getURL({id:photo.recordId,collectionName:'nook_spools'},photo.fileName,{token,...(!full?{thumb:'800x600f'}:{})});
+  return pb.files.getURL({id:photo.recordId,collectionName:collection},photo.fileName,{token,...(!full?{thumb:'800x600f'}:{})});
 }

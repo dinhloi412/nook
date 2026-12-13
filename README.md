@@ -87,7 +87,7 @@ Trang chỉ chứa tên, hãng, loại, màu và ảnh của cuộn nhựa. Giá
 
 ## Tiện ích giao diện
 
-- Trang chủ mở nhanh ứng dụng và thêm cuộn nhựa, phần ý tưởng tương lai nằm bên dưới.
+- Tổng quan tập trung vào hai ứng dụng đang dùng và nút thêm cuộn nhựa; chỉ hiện cảnh báo khi có cuộn sắp hết, hoạt động gần đây thu gọn mặc định. Các ý tưởng tương lai nằm trong trang Ứng dụng.
 - Kho nhựa có sắp xếp theo ngày thêm, lượng còn lại hoặc tên; thống kê thu gọn được trên điện thoại.
 - Dialog giữ tiêu đề và nút hành động luôn thấy khi cuộn nội dung.
 - Giá mua, vị trí và ghi chú là thông tin tùy chọn; giá bỏ trống lưu 0 đ.
@@ -104,6 +104,26 @@ Trang chỉ chứa tên, hãng, loại, màu và ảnh của cuộn nhựa. Giá
 - Migration `1797140100_spool_photos.js` bổ sung field ảnh, giữ nguyên dữ liệu kho hiện có.
 
 Có thể chạy thêm kiểm tra với ảnh JPEG trên máy bằng `NOOK_TEST_PHOTOS` (các đường dẫn ngăn bằng `|`) khi chạy `npm run test:db`. Ảnh thử chỉ được tải vào database tạm và dọn cùng DB thử.
+
+## Sản phẩm đã in
+
+Sản phẩm dùng chung component danh sách với Kho nhựa: ảnh nhỏ, thông tin, khối lượng/ngày in và thao tác xem/chia sẻ/sửa/xóa. Link mẫu trong ghi chú hiển thị rút gọn, giữ nguyên URL khi chỉnh sửa.
+
+Mở `/#products` hoặc chọn **Sản phẩm đã in** trong điều hướng để lưu bộ sưu tập thành phẩm. Mỗi sản phẩm có tên, một ảnh JPG/PNG/WebP (tối đa 10 MB), chất liệu, khối lượng tùy chọn, ngày in và ghi chú. Có thể liên kết nhiều cuộn nhựa trên một sản phẩm, kết hợp nhiều màu/chất liệu và nhập lượng dùng (g) riêng cho từng cuộn. Lượng dùng chưa rõ được để trống; tổng lượng nhựa đã dùng tách riêng với khối lượng thành phẩm vì có thể còn support hoặc purge. Khối lượng bỏ trống hiển thị **Chưa cân**; không tự trừ nhựa khi thêm, sửa hay xóa sản phẩm. Tên, màu và chất liệu của từng cuộn được lưu theo sản phẩm, kể cả khi cuộn bị đổi tên hoặc xóa khỏi kho. Bộ lọc chất liệu tìm được từng loại trong sản phẩm kết hợp.
+
+Collection `nook_products` lưu riêng theo tài khoản, ảnh được bảo vệ bằng file token như ảnh cuộn nhựa. Migration `1797147000_printed_products.js` chỉ thêm collection, không sửa kho hoặc tài khoản hiện tại. Migration `1797147100_product_filaments.js` chuyển liên kết một cuộn cũ sang danh sách nhiều cuộn, giữ ảnh và ghi chú; không suy đoán lượng dùng từ khối lượng thành phẩm. API `/api/nook/products` hỗ trợ tải danh sách và tạo sản phẩm; `/api/nook/products/{id}` hỗ trợ cập nhật/xóa với revision để chặn ghi đè từ tab khác. Không cho ghi trực tiếp qua REST collection. JSON sao lưu kho nhựa chưa chứa thành phẩm; backup toàn bộ `pb_data` để giữ cả thành phẩm và ảnh.
+
+Kiểm tra UI trong `src/ProductsPage.test.tsx`; kiểm tra CRUD, ảnh riêng tư, quyền sở hữu, xung đột revision và việc bảo toàn kho bằng `npm run test:db`.
+
+## Chia sẻ một sản phẩm
+
+Trong **Sản phẩm đã in**, bấm biểu tượng **Chia sẻ** của một dòng (hoặc **Chia sẻ** trong chi tiết), rồi **Tạo liên kết**. Hộp thoại có **Xem trước trang chia sẻ**, **Sao chép liên kết** và **Tắt liên kết**. Mở hộp thoại không tự công khai sản phẩm.
+
+Link `/s/{token}` mở trang HTML độc lập, không cần đăng nhập, không có thương hiệu, menu, favicon hay nút quản lý Nook. Trang chỉ công khai tên, ảnh, chất liệu, màu, khối lượng thành phẩm, và ngày in. Link mẫu, ghi chú riêng, thông tin tài khoản, tên/ID cuộn nhựa, lượng dùng và kho không xuất ra trang chia sẻ. Trang phản ánh chỉnh sửa mới nhất của sản phẩm. Tiêu đề, mô tả và ảnh Open Graph được render trên backend để ứng dụng nhắn tin đọc được mà không chạy JavaScript.
+
+Migration `1797149000_product_shares.js` thêm collection riêng, khóa REST trực tiếp. Chủ sản phẩm quản lý link qua `/api/nook/products/{id}/share`; token ngẫu nhiên chỉ được tạo khi bật chia sẻ. Tắt link hoặc xóa sản phẩm sẽ chặn cả trang và endpoint ảnh `/s/{token}/image`. Tạo lại sau khi tắt sinh token mới. Trang và ảnh gửi `Cache-Control: no-store`; ứng dụng nhắn tin vẫn có thể lưu preview đã lấy trước đó.
+
+Vite proxy `/s/` về PocketBase ở local; cấu hình nginx Docker cũng có route tương ứng cho lần triển khai sau. Link localhost chỉ xem được trên máy hiện tại; dùng địa chỉ LAN khi xem cùng mạng. Khi triển khai trên VPS, tạo link từ tên miền công khai để người ngoài mạng xem được. Kiểm tra dialog trong `src/ProductShareDialog.test.tsx` và quyền truy cập, metadata HTML, ảnh, thu hồi link trong `npm run test:db` (DB tạm).
 
 ## Biểu tượng website
 

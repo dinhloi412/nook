@@ -1,0 +1,23 @@
+/* The registry uses its own layout, separate from the compact overview. */
+.applications-page { container-type: inline-size; }
+.applications-page .app-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.applications-page .app-card { display: flex; flex-direction: column; padding: 22px 22px 0; }
+.applications-page .app-card.ready { grid-column: auto; }
+.applications-page .app-card-top { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 22px; }
+.applications-page .app-icon { flex: 0 0 48px; width: 48px; height: 48px; }
+.applications-page .app-card h3 { font-size: 18px; line-height: 1.5; }
+.applications-page .app-card > p { font-size: 14px; line-height: 1.8; margin-bottom: 24px; }
+.applications-page .app-title-link::after { content: none; }
+.applications-page .app-title-link:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; border-radius: 3px; }
+.applications-page .app-title-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.applications-page .app-card-footer { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-top: auto; padding: 14px 0; min-height: 0; font-size: 12px; line-height: 1.7; }
+.applications-page .app-card-footer > span { display: block; width: auto; overflow-wrap: anywhere; }
+.applications-page .app-card-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; }
+.applications-page .app-quick-add { flex: 0 0 auto; white-space: nowrap; padding: 9px 12px; font-size: 12px; min-height: 44px; }
+.applications-page .app-open-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-left: auto; min-height: 44px; padding: 8px 4px; font-size: 13px; color: var(--green); font-weight: 500; }
+.applications-page .app-open-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.applications-page .planned .app-card-footer { display: block; }
+@container (max-width: 680px) {
+  .applications-page .app-grid { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .applications-page .app-card { padding: 20px 18px 0; }
+}
