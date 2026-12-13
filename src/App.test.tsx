@@ -165,3 +165,13 @@ it('sends a selected photo with the save, and never uploads on selection alone',
   await waitFor(()=>expect(savedPhoto?.spoolId).toBe('sample-1'));
   expect(savedPhoto?.file).toBe(file);
 });
+it('shows and preserves an unidentified material when editing imported inventory',async()=>{
+  saved.store.spools[0].material='Chưa xác định';
+  const user=userEvent.setup();render(<App/>);
+  await user.click(screen.getByRole('button',{name:'Chỉnh sửa Matte Ivory'}));
+  const dialog=within(screen.getByRole('dialog',{name:'Chỉnh sửa cuộn nhựa'}));
+  expect((dialog.getByRole('combobox',{name:'Loại nhựa'}) as HTMLSelectElement).value).toBe('Chưa xác định');
+  await user.click(dialog.getByRole('button',{name:'Lưu cuộn nhựa'}));
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  expect(saved.store.spools[0].material).toBe('Chưa xác định');
+});

@@ -58,7 +58,7 @@ export function SpoolForm({ spool, close, save }: { spool?: Spool; close: () => 
       <fieldset disabled={saving}><legend>Thông tin cuộn nhựa</legend><div className="form-grid">
         <label className="span-2">Tên cuộn nhựa <span aria-hidden="true">*</span><input {...field('name')} required maxLength={80} placeholder="Ví dụ: PLA Matte Ivory" data-autofocus autoFocus />{error('name')}</label>
         <label>Thương hiệu <span aria-hidden="true">*</span><input {...field('brand')} required maxLength={60} placeholder="Bambu Lab, eSUN…" />{error('brand')}</label>
-        <label>Loại nhựa<select {...field('material')}>{['PLA','PLA+','PETG','ABS','ASA','TPU','PA','PC','Khác'].map(m => <option key={m}>{m}</option>)}</select></label>
+        <label>Loại nhựa<select {...field('material')}>{['Chưa xác định','PLA','PLA+','PETG','ABS','ASA','TPU','PA','PC','Khác'].map(m => <option key={m}>{m}</option>)}</select></label>
         <label>Tên màu <span aria-hidden="true">*</span><input {...field('colorName')} required maxLength={40} placeholder="Trắng ngà" />{error('colorName')}</label>
         <label>Màu hiển thị<input type="color" {...field('color')} /></label>
       </div></fieldset>
