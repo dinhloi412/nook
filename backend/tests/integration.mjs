@@ -8,7 +8,7 @@ import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
 let dir,child,base,token,otherToken,adminToken;
 const password=randomBytes(24).toString('hex');
-const empty={version:1,name:'Test owner',demo:false,spools:[],activities:[]};
+const empty={version:1,name:'Test owner',spools:[],activities:[]};
 const spool={id:'legacy-spool-1',name:'DB Test PLA',brand:'Test',material:'PLA',color:'#336655',colorName:'Green',weight:1000,remaining:800,price:200000,location:'Box A',notes:'Integration',createdAt:new Date().toISOString()};
 async function request(path,method='GET',body,auth){const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(auth?{Authorization:auth}:{})},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};}
 before(async()=>{
@@ -182,10 +182,11 @@ test('a product combines owned spools, keeps historical snapshots and never cons
 
 test('multi-spool migration preserves legacy product names, photos and unknown per-spool weight',async()=>{
   const isolated=join(dir,'legacy-migration');await mkdir(join(isolated,'migrations'),{recursive:true});
-  for(const name of ['1797140000_nook.js','1797140100_spool_photos.js','1797147000_printed_products.js','1797147100_product_filaments.js'])await cp(resolve('backend/pb_migrations',name),join(isolated,'migrations',name));
+  for(const name of ['1797140000_nook.js','1797140100_spool_photos.js','1797147000_printed_products.js','1797147100_product_filaments.js','1797150000_remove_demo.js'])await cp(resolve('backend/pb_migrations',name),join(isolated,'migrations',name));
   const photoPath=join(isolated,'legacy.png');await writeFile(photoPath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64'));
   await writeFile(join(isolated,'migrations/1797147050_seed_legacy.js'),`migrate(app=>{
     const owner=new Record(app.findCollectionByNameOrId('nook_users'));owner.set('email','legacy@example.test');owner.setPassword(${JSON.stringify(password)});app.save(owner);
+    const profile=new Record(app.findCollectionByNameOrId('nook_profiles'));profile.set('owner',owner.id);profile.set('displayName','Existing owner');profile.set('demo',true);profile.set('revision',4);app.save(profile);
     const spool=new Record(app.findCollectionByNameOrId('nook_spools'));spool.set('owner',owner.id);spool.set('externalId','legacy-spool');spool.set('name','Original white PLA');spool.set('material','PLA');spool.set('color','#ffffff');spool.set('colorName','White');app.save(spool);
     const product=new Record(app.findCollectionByNameOrId('nook_products'));for(const [key,value] of Object.entries({owner:owner.id,name:'Legacy model',material:'PLA',spoolId:'legacy-spool',notes:'Keep this note',weight:25,printedAt:'2026-12-13',createdAt:'2026-12-13T00:00:00Z',revision:4}))product.set(key,value);product.set('photo',$filesystem.fileFromPath(${JSON.stringify(photoPath)}));app.save(product);
     const unlinked=new Record(app.findCollectionByNameOrId('nook_products'));for(const [key,value] of Object.entries({owner:owner.id,name:'Unlinked model',material:'PETG',spoolId:'',notes:'Unknown materials',weight:0,printedAt:'2026-12-13',createdAt:'2026-12-13T00:00:00Z',revision:0}))unlinked.set(key,value);app.save(unlinked);
@@ -194,6 +195,11 @@ test('multi-spool migration preserves legacy product names, photos and unknown p
     const r=app.findRecordsByFilter('nook_products','name = \"Legacy model\"','',1,0)[0];const f=JSON.parse(r.getString('filaments'));
     if(r.getString('name')!=='Legacy model'||r.getString('notes')!=='Keep this note'||r.getFloat('weight')!==25||!r.getString('photo')||r.getInt('revision')!==5||f.length!==1||f[0].name!=='Original white PLA'||f[0].grams!==null)throw new Error('Legacy product did not migrate safely');
     const unlinked=app.findRecordsByFilter('nook_products','name = \"Unlinked model\"','',1,0)[0];if(JSON.parse(unlinked.getString('filaments')).length!==0||unlinked.getString('notes')!=='Unknown materials')throw new Error('Unlinked product did not migrate safely');
+  });`);
+  await writeFile(join(isolated,'migrations/1797150100_verify_retired_mode.js'),`migrate(app=>{
+    const collection=app.findCollectionByNameOrId('nook_profiles');if(collection.fields.getByName('demo'))throw new Error('Retired mode still exists');
+    const p=app.findRecordsByFilter('nook_profiles','displayName = "Existing owner"','',1,0)[0];if(!p||p.getInt('revision')!==4)throw new Error('Profile changed');
+    if(app.findRecordsByFilter('nook_spools','externalId = "legacy-spool"','',1,0).length!==1)throw new Error('Inventory changed');
   });`);
   execFileSync(resolve('backend/bin/pocketbase'),['migrate','up',`--dir=${join(isolated,'data')}`,`--migrationsDir=${join(isolated,'migrations')}`,`--hooksDir=${resolve('backend/pb_hooks')}`],{stdio:'pipe',timeout:15000});
 });
@@ -234,4 +240,13 @@ test('product sharing publishes a neutral preview with scoped photos, owner cont
   const removed=await fetch(base+'/api/nook/products/'+product.id,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:edited.data.revision})});assert.equal(removed.status,204);
   assert.equal((await fetch(base+next)).status,404);assert.equal((await fetch(base+next+'/image')).status,404);
   assert.deepEqual((await request('/api/nook/store','GET',undefined,token)).data,before);
+});
+
+test('retired demo mode is absent from the API and profile schema, while older backups still import',async()=>{
+  const schema=await request('/api/collections/nook_profiles','GET',undefined,adminToken);
+  assert.equal(schema.status,200);assert.ok(!schema.data.fields.some(field=>field.name==='demo'));
+  const before=(await request('/api/nook/store','GET',undefined,token)).data;
+  assert.ok(!('demo' in before.store));
+  const saved=await request('/api/nook/store','PUT',{revision:before.revision,store:{...before.store,demo:true}},token);
+  assert.equal(saved.status,200);assert.ok(!('demo' in saved.data.store));assert.deepEqual(saved.data.store,before.store);
 });

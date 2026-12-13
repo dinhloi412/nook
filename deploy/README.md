@@ -45,3 +45,7 @@ chmod 600 backups/pb-data-backup.tar.gz
 ## Trạng thái kiểm tra khi triển khai
 
 Đã kiểm tra HTTPS 200 với chứng chỉ hợp lệ, `/api/health` trả healthy, thiết lập chủ đã đóng và API kho trả 401 khi chưa đăng nhập. Tài khoản, profile, lịch sử, 14 cuộn và 14 file ảnh đã đối chiếu khớp bản sao nguồn khi chuyển lên VPS. Tài khoản đăng nhập Nook được giữ nguyên; không dùng tài khoản SSH để đăng nhập ứng dụng.
+
+## Cập nhật sau khi tổ chức lại source
+
+Frontend nằm trong `src/app`, `src/features`, `src/components`, `src/lib` và `src/styles`. Dockerfile vẫn copy toàn bộ `src`; build từ checkout sạch của commit cần triển khai. Nếu chuyển bằng archive, sau khi backup source hãy thay thư mục `src` bằng bản mới để loại file đã di chuyển, thay vì chồng file lên cây source cũ. Giữ `.env`, `backups` và volume `nook_pb_data` riêng. Chạy `npm run check` trước khi build image.

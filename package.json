@@ -11,7 +11,10 @@
     "db": "sh backend/start.sh",
     "export:landing": "python3 scripts/export-landing.py",
     "test:landing": "node --test landing/check.mjs && python3 -m unittest discover -s scripts -p 'test_*.py'",
-    "test:db": "node --test backend/tests/integration.mjs"
+    "test:db": "node --test backend/tests/integration.mjs",
+    "format": "prettier --write src backend/pb_hooks",
+    "format:check": "prettier --check src backend/pb_hooks",
+    "check": "npm run format:check && npm test && npm run test:db && npm run build"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -27,6 +30,7 @@
     "@vitejs/plugin-react": "^5.1.0",
     "axe-core": "^4.14.1",
     "jsdom": "^29.1.1",
+    "prettier": "3.7.4",
     "typescript": "~5.9.3",
     "vite": "^7.2.0",
     "vitest": "^5.1.2"

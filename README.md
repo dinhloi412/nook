@@ -26,7 +26,7 @@ Mở `http://localhost:5173`. Vite chuyển `/api/*` tới PocketBase ở `127.0
 3. Nếu trình duyệt có kho cũ, chọn **Chuyển kho cũ**. Xác nhận trước khi thay thế kho trên DB. Bản gốc trong localStorage vẫn được giữ lại.
 4. Đăng nhập cùng tài khoản trên thiết bị khác để tải dữ liệu DB. Dùng **Cài đặt → Tải lại dữ liệu DB** để lấy thay đổi từ thiết bị khác mà không tải lại trang.
 
-Portal mới bắt đầu với kho trống. Không tự đưa dữ liệu mẫu lên DB. Bản sao lưu mẫu/cũ có thể được nhập nếu bạn chủ động chọn.
+Portal mới bắt đầu với kho trống. Không tự đưa dữ liệu mẫu lên DB. Không có chế độ demo hoặc nút tạo dữ liệu mẫu. Dữ liệu test chỉ nằm trong fixture của bộ kiểm tra.
 
 ## Lưu trữ và API
 
@@ -68,11 +68,15 @@ npm run build
 
 ## Cấu trúc
 
-- `src/SessionGate.tsx`: thiết lập chủ, đăng nhập và tải dữ liệu ban đầu.
+- `src/features/auth/SessionGate.tsx`: thiết lập chủ, đăng nhập và tải dữ liệu ban đầu.
 - `src/api.ts`: PocketBase SDK, repository và lỗi kết nối.
 - `src/usePortalStore.ts`: chờ DB xác nhận, xử lý revision và tải lại.
-- `src/App.tsx`: portal, registry ứng dụng và kho filament.
-- `src/data.ts`: kiểu dữ liệu và định dạng sao lưu.
+- `src/app/`: điều phối portal, route/registry ứng dụng và hook điều hướng.
+- `src/features/`: các tính năng `auth`, `inventory`, `products`, `overview`, `applications`, `settings`; test nằm cạnh module tương ứng.
+- `src/components/`: layout, collection, dialog và ảnh dùng chung giữa các tính năng.
+- `src/lib/`: PocketBase client, guard phiên đăng nhập và tiện ích ảnh.
+- `src/styles/`: toàn bộ CSS; thứ tự import trong `src/main.tsx` được giữ cố định.
+- `src/features/inventory/data.ts`: kiểu dữ liệu và định dạng sao lưu.
 - `backend/pb_hooks`: API transaction và validation phía server.
 
 Font Be Vietnam Pro tải từ Google Fonts, có font hệ thống dự phòng.
@@ -81,13 +85,13 @@ Font Be Vietnam Pro tải từ Google Fonts, có font hệ thống dự phòng.
 
 Chạy `npm run export:landing` trên máy có dữ liệu Nook để xuất `exports/filament/index.html`. Đây là một file HTML độc lập, nhúng toàn bộ ảnh, CSS và JavaScript; mở trực tiếp hoặc tải lên hosting tĩnh, không cần React server, PocketBase hay đăng nhập. Có tìm kiếm tiếng Việt không dấu, lọc chất liệu và xem ảnh lớn.
 
-Trang chỉ chứa tên, hãng, loại, màu và ảnh của cuộn nhựa. Giá mua, khối lượng, ghi chú, vị trí, lịch sử, thông tin tài khoản và token không được xuất. Đây là bản chụp dữ liệu tại thời điểm xuất, không tự đồng bộ; chạy lại lệnh để cập nhật. File xuất chứa ảnh thực tế nên được bỏ qua trong Git. Nook không có thêm chức năng chia sẻ.
+Trang chỉ chứa tên, hãng, loại, màu và ảnh của cuộn nhựa. Giá mua, khối lượng, ghi chú, vị trí, lịch sử, thông tin tài khoản và token không được xuất. Đây là bản chụp dữ liệu tại thời điểm xuất, không tự đồng bộ; chạy lại lệnh để cập nhật. File xuất chứa ảnh thực tế nên được bỏ qua trong Git. Kho nhựa không tạo link chia sẻ động; link chia sẻ riêng của thành phẩm được mô tả ở phần Sản phẩm đã in.
 
 Để dùng DB hoặc vị trí xuất khác: `python3 scripts/export-landing.py --database /path/data.db --storage /path/storage --output /path/index.html`. Với DB nhiều tài khoản, thêm `--owner <id>` để chọn chủ kho. Script mở SQLite ở chế độ chỉ đọc và không thay đổi DB. Kiểm tra bằng `npm run test:landing`.
 
 ## Tiện ích giao diện
 
-- Tổng quan tập trung vào hai ứng dụng đang dùng và nút thêm cuộn nhựa; chỉ hiện cảnh báo khi có cuộn sắp hết, hoạt động gần đây thu gọn mặc định. Các ý tưởng tương lai nằm trong trang Ứng dụng.
+- Tổng quan tập trung vào hai ứng dụng đang dùng và nút thêm cuộn nhựa; chỉ hiện cảnh báo khi có cuộn sắp hết, hoạt động gần đây thu gọn mặc định. Trang Ứng dụng chỉ liệt kê các tính năng đang có.
 - Kho nhựa có sắp xếp theo ngày thêm, lượng còn lại hoặc tên; thống kê thu gọn được trên điện thoại.
 - Dialog giữ tiêu đề và nút hành động luôn thấy khi cuộn nội dung.
 - Giá mua, vị trí và ghi chú là thông tin tùy chọn; giá bỏ trống lưu 0 đ.
@@ -113,7 +117,7 @@ Mở `/#products` hoặc chọn **Sản phẩm đã in** trong điều hướng 
 
 Collection `nook_products` lưu riêng theo tài khoản, ảnh được bảo vệ bằng file token như ảnh cuộn nhựa. Migration `1797147000_printed_products.js` chỉ thêm collection, không sửa kho hoặc tài khoản hiện tại. Migration `1797147100_product_filaments.js` chuyển liên kết một cuộn cũ sang danh sách nhiều cuộn, giữ ảnh và ghi chú; không suy đoán lượng dùng từ khối lượng thành phẩm. API `/api/nook/products` hỗ trợ tải danh sách và tạo sản phẩm; `/api/nook/products/{id}` hỗ trợ cập nhật/xóa với revision để chặn ghi đè từ tab khác. Không cho ghi trực tiếp qua REST collection. JSON sao lưu kho nhựa chưa chứa thành phẩm; backup toàn bộ `pb_data` để giữ cả thành phẩm và ảnh.
 
-Kiểm tra UI trong `src/ProductsPage.test.tsx`; kiểm tra CRUD, ảnh riêng tư, quyền sở hữu, xung đột revision và việc bảo toàn kho bằng `npm run test:db`.
+Kiểm tra UI trong `src/features/products/ProductsPage.test.tsx`; kiểm tra CRUD, ảnh riêng tư, quyền sở hữu, xung đột revision và việc bảo toàn kho bằng `npm run test:db`.
 
 ## Chia sẻ một sản phẩm
 
@@ -123,8 +127,14 @@ Link `/s/{token}` mở trang HTML độc lập, không cần đăng nhập, khô
 
 Migration `1797149000_product_shares.js` thêm collection riêng, khóa REST trực tiếp. Chủ sản phẩm quản lý link qua `/api/nook/products/{id}/share`; token ngẫu nhiên chỉ được tạo khi bật chia sẻ. Tắt link hoặc xóa sản phẩm sẽ chặn cả trang và endpoint ảnh `/s/{token}/image`. Tạo lại sau khi tắt sinh token mới. Trang và ảnh gửi `Cache-Control: no-store`; ứng dụng nhắn tin vẫn có thể lưu preview đã lấy trước đó.
 
-Vite proxy `/s/` về PocketBase ở local; cấu hình nginx Docker cũng có route tương ứng cho lần triển khai sau. Link localhost chỉ xem được trên máy hiện tại; dùng địa chỉ LAN khi xem cùng mạng. Khi triển khai trên VPS, tạo link từ tên miền công khai để người ngoài mạng xem được. Kiểm tra dialog trong `src/ProductShareDialog.test.tsx` và quyền truy cập, metadata HTML, ảnh, thu hồi link trong `npm run test:db` (DB tạm).
+Vite proxy `/s/` về PocketBase ở local; cấu hình nginx Docker cũng có route tương ứng cho lần triển khai sau. Link localhost chỉ xem được trên máy hiện tại; dùng địa chỉ LAN khi xem cùng mạng. Khi triển khai trên VPS, tạo link từ tên miền công khai để người ngoài mạng xem được. Kiểm tra dialog trong `src/features/products/ProductShareDialog.test.tsx` và quyền truy cập, metadata HTML, ảnh, thu hồi link trong `npm run test:db` (DB tạm).
 
 ## Biểu tượng website
 
 `public/` chứa favicon SVG/ICO, Apple touch icon và icon manifest, dùng biểu tượng lưới từ logo Nook. Khi cần tạo lại PNG/ICO, chạy `python3 scripts/generate-icons.py` (chỉ dùng thư viện chuẩn Python). Web manifest hỗ trợ tên và icon khi lưu website ra màn hình chính.
+
+## Quy ước code và kiểm tra
+
+`npm run format` định dạng frontend và PocketBase hooks bằng Prettier phiên bản cố định. `npm run format:check` kiểm tra định dạng; `npm run check` chạy định dạng, test frontend, test DB tạm và production build. Không thêm migration khi chỉ thay đổi cấu trúc code.
+
+Danh mục ứng dụng và tiêu đề route khai báo một lần trong `src/app/navigation.ts`, dùng cho sidebar, topbar, Tổng quan và trang Ứng dụng. Hook `usePortalNavigation` giữ vòng đời điều hướng/focus; hook `useInventoryFilters` giữ bộ lọc và lựa chọn danh sách/thẻ xuyên suốt khi đổi trang. Bộ sưu tập sản phẩm tải thành chunk riêng khi mở route. API dùng chung `requireUser` để chặn thao tác từ repository thuộc phiên/tài khoản cũ. Backend giữ nguyên kiểm tra quyền sở hữu và revision, dùng chung `product_request.js` để đọc JSON/multipart.

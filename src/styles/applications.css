@@ -1,0 +1,61 @@
+/* The app directory shares compact rows and page headings with collections. */
+.applications-page {
+  min-width: 0;
+  container-type: inline-size;
+}
+.application-collection .spool-row-photo {
+  color: var(--green);
+  background: var(--soft);
+}
+.application-collection h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.application-collection .app-title-link::after {
+  content: none;
+}
+.application-collection .app-title-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.application-summary {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.application-collection .app-quick-add {
+  padding: 0 8px;
+  font-size: 12px;
+  min-height: 44px;
+}
+.application-collection .app-open-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 7px;
+  color: var(--green);
+}
+.application-collection .app-open-link:hover {
+  background: var(--soft);
+}
+.sidebar .nav-count {
+  min-width: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+@container (min-width: 700px) {
+  .application-collection .spool-row {
+    grid-template-columns: 56px minmax(0, 1fr) minmax(130px, 180px) 160px;
+  }
+}

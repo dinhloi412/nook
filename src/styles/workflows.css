@@ -1,0 +1,469 @@
+/* Fixed dialog chrome; only the content pane scrolls. */
+dialog {
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  max-height: min(90dvh, 900px);
+  scroll-padding: 0;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog .modal-header {
+  flex: none;
+  margin: 0;
+  padding: 17px 22px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+  background: var(--white);
+}
+dialog .modal-header h2 {
+  padding: 0;
+  font-size: 20px;
+  line-height: 1.5;
+}
+.modal-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+}
+.modal-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 18px;
+  padding: 22px;
+}
+.modal-scroll input,
+.modal-scroll select,
+.modal-scroll textarea {
+  scroll-margin-block: 18px;
+}
+.modal-frame > .modal-footer {
+  position: static;
+  flex: none;
+  margin: 0;
+  padding: 15px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--white);
+  box-shadow: none;
+  gap: 12px;
+}
+.modal-frame > .modal-footer .button {
+  flex: 0 1 auto;
+  min-height: 44px;
+  white-space: normal;
+}
+.modal-scroll > .modal-description:last-child,
+.modal-scroll > .help-content > p:last-child {
+  margin-bottom: 0;
+}
+.modal-scroll .form-hint {
+  margin-bottom: 16px;
+}
+.modal-scroll fieldset {
+  margin-bottom: 12px;
+}
+.modal-scroll .optional-fields {
+  margin-bottom: 0;
+}
+.modal-scroll .optional-fields fieldset {
+  margin: 0;
+}
+.modal-scroll .error-summary {
+  margin-top: 3px;
+}
+.modal-scroll .discard-panel {
+  padding: 4px 0;
+}
+/* Dashboard: start with the active application and useful information. */
+.home-app-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-app-grid .app-card.ready {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 24px;
+  padding: 22px;
+  grid-column: auto;
+}
+.home-app-grid .app-card-top {
+  grid-column: 1/-1;
+  margin-bottom: 14px;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.home-app-grid .app-card h3 {
+  grid-column: 1;
+  margin-bottom: 6px;
+}
+.home-app-grid .app-card > p {
+  grid-column: 1;
+  font-size: 14px;
+}
+.home-app-grid .app-card-footer {
+  grid-column: 2;
+  grid-row: 2/4;
+  min-height: 44px;
+  margin: 0;
+  border: 0;
+  gap: 20px;
+  align-self: center;
+}
+.app-quick-add {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  min-height: 44px;
+}
+.home-app-grid .app-card-footer > span:first-child {
+  font-variant-numeric: tabular-nums;
+}
+.roadmap-section {
+  margin-top: 30px;
+}
+.roadmap-section .section-heading {
+  margin-bottom: 14px;
+}
+.roadmap-section .section-heading h2 {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.future-apps {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.future-apps article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 180px;
+  border: 1px dashed #d8e1d7;
+  border-radius: 9px;
+  padding: 14px 16px;
+  background: #fafcf9;
+}
+.future-apps .app-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+.future-apps h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.future-apps p {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+.inventory-glance {
+  display: none;
+}
+.filter-row {
+  flex-wrap: wrap;
+}
+.filter-row select {
+  flex: 0 1 auto;
+}
+.filter-row .search-field {
+  min-width: 220px;
+  max-width: none;
+}
+.filter-row .filter-button {
+  flex: 0 0 auto;
+}
+/* Password controls preserve labels, autofill and keyboard access. */
+.password-field {
+  margin-bottom: 17px;
+}
+.password-field > label {
+  margin-bottom: 7px;
+}
+.password-control {
+  position: relative;
+}
+.password-control input {
+  margin-top: 0;
+  padding-right: 52px;
+}
+.password-toggle {
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  bottom: 1px;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 5px;
+  color: var(--text-secondary);
+}
+.password-toggle:hover {
+  background: #edf4ef;
+}
+.password-toggle:focus-visible {
+  outline-offset: -4px;
+}
+.auth-intro > p.auth-tagline {
+  font-size: 37px;
+  line-height: 1.35;
+  letter-spacing: -1px;
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 18ch;
+  margin-bottom: 20px;
+}
+.auth-intro .brand {
+  margin-bottom: 48px;
+}
+.auth-intro > p:not(.eyebrow):not(.auth-tagline) {
+  font-size: 16px;
+  max-width: 38ch;
+}
+.auth-card .auth-note {
+  font-size: 12px;
+  padding-top: 16px;
+  margin-top: 20px;
+}
+@media (max-width: 1200px) {
+  .home-app-grid .app-card.ready {
+    display: block;
+  }
+  .home-app-grid .app-card-footer {
+    border-top: 1px solid var(--border);
+    margin-top: 17px;
+    padding-top: 12px;
+    justify-content: flex-start;
+  }
+  .home-app-grid .app-card-footer .round-button {
+    margin-left: auto;
+  }
+  .filter-row .search-field {
+    flex-basis: 100%;
+  }
+  .filter-row select {
+    flex: 1;
+    min-width: 0;
+  }
+  .home-app-grid .app-card-top {
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 900px) {
+  .auth-intro > p.auth-tagline {
+    font-size: 29px;
+  }
+  .filter-row .filter-button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .auth-intro > p.auth-tagline {
+    display: none;
+  }
+  .auth-card .auth-note {
+    font-size: 13px;
+  }
+}
+@media (max-width: 640px) {
+  dialog {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 32px);
+    border-radius: 13px;
+  }
+  dialog .modal-header {
+    padding: 12px 16px;
+  }
+  dialog .modal-header h2 {
+    font-size: 19px;
+  }
+  .modal-scroll {
+    padding: 18px 16px;
+  }
+  .modal-frame > .modal-footer {
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  .modal-frame > .modal-footer .button {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    padding: 10px 12px;
+    line-height: 1.5;
+  }
+  .modal-frame > .modal-footer .button.secondary {
+    flex: 0 1 auto;
+    min-width: 64px;
+  }
+  .modal-frame > .modal-footer .button svg {
+    width: 17px;
+    height: 17px;
+  }
+  .modal-scroll .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modal-scroll .span-2 {
+    grid-column: auto;
+  }
+  .modal-scroll legend {
+    font-size: 14px;
+    margin-bottom: 12px;
+  }
+  .modal-scroll label {
+    font-size: 14px;
+    margin-bottom: 15px;
+  }
+  .modal-scroll .field-help {
+    margin-bottom: 15px;
+  }
+  .modal-scroll .form-hint {
+    font-size: 12px;
+  }
+  .home-app-grid .app-card.ready {
+    padding: 18px;
+  }
+  .home-app-grid .app-card h3 {
+    font-size: 20px;
+  }
+  .home-app-grid .app-card > p {
+    font-size: 15px;
+  }
+  .home-app-grid .app-card-footer {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .home-app-grid .app-card-footer > span:first-child {
+    flex-basis: 100%;
+    font-size: 13px;
+  }
+  .home-app-grid .app-card-footer .round-button {
+    display: none;
+  }
+  .home-app-grid .app-quick-add {
+    font-size: 13px;
+  }
+  .overview-row {
+    margin-top: 24px;
+  }
+  .roadmap-section {
+    margin-top: 24px;
+  }
+  .roadmap-section .section-heading h2 {
+    font-size: 15px;
+  }
+  .roadmap-section .section-heading p {
+    font-size: 12px;
+  }
+  .future-apps {
+    gap: 10px;
+  }
+  .future-apps article {
+    min-width: 0;
+    padding: 12px;
+    gap: 9px;
+  }
+  .future-apps .app-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .future-apps h3 {
+    font-size: 13px;
+  }
+  .future-apps p {
+    font-size: 10px;
+  }
+  .inventory-glance {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: white;
+    padding: 8px 12px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .inventory-glance > div {
+    min-width: 0;
+  }
+  .inventory-glance strong {
+    color: var(--text-primary);
+    font-size: 14px;
+  }
+  .inventory-glance .text-button {
+    font-size: 12px;
+    min-height: 44px;
+    gap: 5px;
+  }
+  .inventory-glance button[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .stat-grid {
+    margin-top: -4px;
+    margin-bottom: 22px;
+  }
+  .stat-card {
+    padding: 12px;
+  }
+  .stat-card > span {
+    min-height: 0;
+    font-size: 11px;
+  }
+  .stat-card strong {
+    font-size: 25px;
+    margin-top: 9px;
+  }
+  .stat-card small {
+    font-size: 11px;
+  }
+  .stat-card:last-child strong {
+    font-size: 18px;
+  }
+  .filter-row {
+    gap: 10px;
+  }
+  .filter-row .search-field {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .filter-row select {
+    flex-basis: calc(50% - 5px);
+    width: calc(50% - 5px);
+    font-size: 14px;
+  }
+  .filter-row .filter-button {
+    font-size: 13px;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    min-height: 44px;
+    padding-left: 12px;
+  }
+  .filter-button.selected {
+    border-color: #608267;
+  }
+  .collection > .section-heading {
+    margin-bottom: 14px;
+  }
+  .collection > .section-heading p {
+    display: none;
+  }
+  .collection > .section-heading h2 {
+    font-size: 17px;
+  }
+  .collection > .section-heading .text-button {
+    font-size: 12px;
+  }
+}
+html {
+  scrollbar-gutter: stable;
+}

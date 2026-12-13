@@ -1,23 +1,84 @@
-routerAdd('GET','/api/nook/products/{id}/share',(e)=>{
-  require(__hooks+'/lib/product_share.js').headers(e);
-  return e.json(200,require(__hooks+'/lib/product_share.js').status($app,e.auth.id,e.request.pathValue('id')));
-},$apis.requireAuth('nook_users'));
-routerAdd('POST','/api/nook/products/{id}/share',(e)=>{
-  let result;$app.runInTransaction(tx=>{result=require(__hooks+'/lib/product_share.js').enable(tx,e.auth.id,e.request.pathValue('id'));});
-  require(__hooks+'/lib/product_share.js').headers(e);return e.json(200,result);
-},$apis.requireAuth('nook_users'));
-routerAdd('DELETE','/api/nook/products/{id}/share',(e)=>{
-  let result;$app.runInTransaction(tx=>{result=require(__hooks+'/lib/product_share.js').disable(tx,e.auth.id,e.request.pathValue('id'));});
-  require(__hooks+'/lib/product_share.js').headers(e);return e.json(200,result);
-},$apis.requireAuth('nook_users'));
-routerAdd('GET','/s/{token}',(e)=>{
-  const helper=require(__hooks+'/lib/product_share.js');helper.headers(e);
-  e.response.header().set('Content-Security-Policy',"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-  try{const proto=e.request.header.get('X-Forwarded-Proto')==='https'||e.request.tls?'https':'http';return e.html(200,helper.render($app,e.request.pathValue('token'),proto+'://'+e.request.host));}
-  catch(error){if(error.status===404)return e.html(404,helper.unavailable());throw error;}
+routerAdd(
+  'GET',
+  '/api/nook/products/{id}/share',
+  (e) => {
+    require(__hooks + '/lib/product_share.js').headers(e);
+    return e.json(
+      200,
+      require(__hooks + '/lib/product_share.js').status($app, e.auth.id, e.request.pathValue('id')),
+    );
+  },
+  $apis.requireAuth('nook_users'),
+);
+routerAdd(
+  'POST',
+  '/api/nook/products/{id}/share',
+  (e) => {
+    let result;
+    $app.runInTransaction((tx) => {
+      result = require(__hooks + '/lib/product_share.js').enable(
+        tx,
+        e.auth.id,
+        e.request.pathValue('id'),
+      );
+    });
+    require(__hooks + '/lib/product_share.js').headers(e);
+    return e.json(200, result);
+  },
+  $apis.requireAuth('nook_users'),
+);
+routerAdd(
+  'DELETE',
+  '/api/nook/products/{id}/share',
+  (e) => {
+    let result;
+    $app.runInTransaction((tx) => {
+      result = require(__hooks + '/lib/product_share.js').disable(
+        tx,
+        e.auth.id,
+        e.request.pathValue('id'),
+      );
+    });
+    require(__hooks + '/lib/product_share.js').headers(e);
+    return e.json(200, result);
+  },
+  $apis.requireAuth('nook_users'),
+);
+routerAdd('GET', '/s/{token}', (e) => {
+  const helper = require(__hooks + '/lib/product_share.js');
+  helper.headers(e);
+  e.response
+    .header()
+    .set(
+      'Content-Security-Policy',
+      "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    );
+  try {
+    const proto =
+      e.request.header.get('X-Forwarded-Proto') === 'https' || e.request.tls ? 'https' : 'http';
+    return e.html(
+      200,
+      helper.render($app, e.request.pathValue('token'), proto + '://' + e.request.host),
+    );
+  } catch (error) {
+    if (error.status === 404) return e.html(404, helper.unavailable());
+    throw error;
+  }
 });
-routerAdd('GET','/s/{token}/image',(e)=>{
-  const helper=require(__hooks+'/lib/product_share.js');helper.headers(e);
-  const r=helper.resolve($app,e.request.pathValue('token'));if(!r.getString('photo'))throw new NotFoundError();
-  const fs=$app.newFilesystem();try{return fs.serve(e.response,e.request,r.baseFilesPath()+'/'+r.getString('photo'),r.getString('photo'));}finally{fs.close();}
+routerAdd('GET', '/s/{token}/image', (e) => {
+  const helper = require(__hooks + '/lib/product_share.js');
+  helper.headers(e);
+  const r = helper.resolve($app, e.request.pathValue('token'));
+  if (!r.getString('photo')) throw new NotFoundError();
+  const fs = $app.newFilesystem();
+  try {
+    return fs.serve(
+      e.response,
+      e.request,
+      r.baseFilesPath() + '/' + r.getString('photo'),
+      r.getString('photo'),
+    );
+  } finally {
+    fs.close();
+  }
 });
