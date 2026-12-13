@@ -23,11 +23,32 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
 });
 afterEach(cleanup);
+it('defaults to a list and remembers the chosen view without changing inventory or filters', async () => {
+  const user = userEvent.setup();
+  const { unmount } = render(<App/>);
+  expect(screen.getByRole('button', { name: 'Danh sách', pressed: true })).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'Danh sách cuộn nhựa' })).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  await user.click(screen.getByRole('button', { name: 'Sắp hết' }));
+  await user.click(screen.getByRole('button', { name: 'Thẻ' }));
+  expect(screen.queryByRole('list', { name: 'Danh sách cuộn nhựa' })).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Burnt Orange' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Matte Ivory' })).toBeNull();
+  expect(saved.revision).toBe(0);
+  unmount();
+  render(<App/>);
+  expect(screen.getByRole('button', { name: 'Thẻ', pressed: true })).toBeTruthy();
+  expect(document.querySelectorAll('.spool-card')).toHaveLength(4);
+  await user.click(screen.getByRole('button', { name: 'Danh sách' }));
+  expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  expect(saved.store.spools).toEqual(seed.spools);
+});
 it('keeps inventory cards concise while retaining optional details in the editor', async () => {
   const user = userEvent.setup();
   const spool = saved.store.spools[0];
   Object.assign(spool, { name: 'Hồng nhạt', colorName: 'Hồng nhạt', brand: 'Chưa xác định', material: 'Chưa xác định', location: 'Trong túi', notes: 'Ghi chú riêng của tôi' });
   render(<App/>);
+  await user.click(screen.getByRole('button', { name: 'Thẻ' }));
   const card = within(screen.getByRole('heading', { name: 'Hồng nhạt' }).closest('article')!);
   expect(card.queryByText('Chưa xác định')).toBeNull();
   expect(card.queryByText('Trong túi')).toBeNull();
@@ -53,7 +74,7 @@ it('adds, edits, consumes and deletes a spool, persisting the inventory', async 
   await user.type(dialog.getByRole('textbox', {name: /^Tên cuộn nhựa/}),'Edited filament');
   await user.click(dialog.getByRole('button',{name:'Lưu cuộn nhựa'}));
   const card = screen.getByRole('heading',{name:'Edited filament'}).closest('article')!;
-  await user.click(within(card).getByRole('button',{name:'Ghi nhận sử dụng'}));
+  await user.click(within(card).getByRole('button',{name:/^Ghi nhận sử dụng/}));
   dialog = within(screen.getByRole('dialog'));
   await user.type(dialog.getByLabelText('Khối lượng đã dùng (g)'),'250');
   await user.click(dialog.getByRole('button',{name:'Ghi nhận'}));
@@ -148,7 +169,7 @@ it('sorts inventory by mass and creation date without mutating stored order', as
   saved.store.spools[0].createdAt='2026-01-01';
   saved.store.spools[1].createdAt='2026-12-01';
   render(<App/>);
-  const names=()=>[...document.querySelectorAll('.spool-card h3')].map(e=>e.textContent);
+  const names=()=>[...document.querySelectorAll('.spool-card h3, .spool-row h3')].map(e=>e.textContent);
   await user.selectOptions(screen.getByRole('combobox',{name:'Sắp xếp cuộn nhựa'}),'remaining');
   expect(names()[0]).toBe('Burnt Orange');
   await user.selectOptions(screen.getByRole('combobox',{name:'Sắp xếp cuộn nhựa'}),'oldest');
