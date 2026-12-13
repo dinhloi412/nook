@@ -67,13 +67,13 @@ it('creates only on request, previews and copies the public URL, then disables i
   expect(repository.enable).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Tạo liên kết' }));
   const input = await screen.findByRole('textbox', { name: 'Liên kết chia sẻ' });
-  expect((input as HTMLInputElement).value).toBe(window.location.origin + path);
+  expect((input as HTMLInputElement).value).toBe(window.location.origin + path + '?preview=2');
   const preview = screen.getByRole('link', { name: 'Xem trước trang chia sẻ' });
-  expect(preview.getAttribute('href')).toBe(window.location.origin + path);
+  expect(preview.getAttribute('href')).toBe(window.location.origin + path + '?preview=2');
   expect(preview.getAttribute('target')).toBe('_blank');
   expect(preview.getAttribute('rel')).toContain('noopener');
   await user.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
-  expect(copy).toHaveBeenCalledWith(window.location.origin + path);
+  expect(copy).toHaveBeenCalledWith(window.location.origin + path + '?preview=2');
   expect(await screen.findByText('Đã sao chép liên kết.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Tắt liên kết' }));
   expect(await screen.findByText('Chưa có liên kết công khai cho sản phẩm này.')).toBeTruthy();

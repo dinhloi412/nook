@@ -49,6 +49,39 @@ function resolve(app, token) {
   if (record.getString('owner') !== share.getString('owner')) throw new NotFoundError();
   return record;
 }
+const PREVIEW_WIDTH = 1200;
+const PREVIEW_HEIGHT = 630;
+const PREVIEW_VERSION = '2';
+function previewFormat(record) {
+  const jpeg = /\.jpe?g$/i.test(record.getString('photo'));
+  return { extension: jpeg ? 'jpg' : 'png', mime: jpeg ? 'image/jpeg' : 'image/png' };
+}
+function servePreview(event, app, token, extension) {
+  const record = resolve(app, token);
+  const photo = record.getString('photo');
+  if (!photo || previewFormat(record).extension !== extension) throw new NotFoundError();
+  const fs = app.newFilesystem();
+  try {
+    const original = record.baseFilesPath() + '/' + photo;
+    const thumbnail =
+      record.baseFilesPath() +
+      '/thumbs/' +
+      photo +
+      '/share-' +
+      PREVIEW_VERSION +
+      '-' +
+      PREVIEW_WIDTH +
+      'x' +
+      PREVIEW_HEIGHT +
+      '.' +
+      extension;
+    if (!fs.exists(thumbnail))
+      fs.createThumb(original, thumbnail, PREVIEW_WIDTH + 'x' + PREVIEW_HEIGHT);
+    return fs.serve(event.response, event.request, thumbnail, 'preview.' + extension);
+  } finally {
+    fs.close();
+  }
+}
 function render(app, token, base) {
   const record = resolve(app, token);
   const product = require(__hooks + '/lib/products.js').dto(record);
@@ -68,7 +101,9 @@ function render(app, token, base) {
     )
       colors.push({ color: f.color, name: f.colorName });
   const image = '/s/' + token + '/image';
-  const canonical = base + '/s/' + token;
+  const canonical = base + '/s/' + token + '?preview=' + PREVIEW_VERSION;
+  const preview =
+    base + '/s/' + token + '/preview.' + previewFormat(record).extension + '?v=' + PREVIEW_VERSION;
   const description = [
     'Thành phẩm in 3D',
     materials.join(' + '),
@@ -81,11 +116,19 @@ function render(app, token, base) {
     DESCRIPTION: escapeHTML(description),
     URL: escapeHTML(canonical),
     OG_IMAGE: product.photo
-      ? '<meta property="og:image" content="' +
-        escapeHTML(base + image) +
-        '"><meta name="twitter:image" content="' +
-        escapeHTML(base + image) +
-        '">'
+      ? [
+          '<meta property="og:image" content="' + escapeHTML(preview) + '">',
+          ...(base.startsWith('https://')
+            ? ['<meta property="og:image:secure_url" content="' + escapeHTML(preview) + '">']
+            : []),
+          '<meta property="og:image:type" content="' + previewFormat(record).mime + '">',
+          '<meta property="og:image:width" content="' + PREVIEW_WIDTH + '">',
+          '<meta property="og:image:height" content="' + PREVIEW_HEIGHT + '">',
+          '<meta property="og:image:alt" content="' + escapeHTML(product.name) + '">',
+          '<meta name="twitter:image" content="' + escapeHTML(preview) + '">',
+          '<meta name="twitter:image:alt" content="' + escapeHTML(product.name) + '">',
+          '<link rel="image_src" href="' + escapeHTML(preview) + '">',
+        ].join('')
       : '',
     IMAGE: product.photo
       ? '<a class="photo" href="' +
@@ -134,4 +177,4 @@ function headers(e) {
 function unavailable() {
   return '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Liên kết không khả dụng</title><body style="font-family:system-ui;background:#fafaf8;color:#252a28;margin:0"><main style="max-width:560px;margin:15vh auto;padding:24px"><h1>Liên kết không còn khả dụng</h1><p>Sản phẩm có thể đã được gỡ hoặc người chia sẻ đã tắt liên kết.</p></main></body></html>';
 }
-module.exports = { status, enable, disable, resolve, render, headers, unavailable };
+module.exports = { status, enable, disable, resolve, render, servePreview, headers, unavailable };

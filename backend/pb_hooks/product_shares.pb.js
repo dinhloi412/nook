@@ -82,3 +82,14 @@ routerAdd('GET', '/s/{token}/image', (e) => {
     fs.close();
   }
 });
+
+routerAdd('GET', '/s/{token}/preview.jpg', (e) => {
+  const helper = require(__hooks + '/lib/product_share.js');
+  helper.headers(e);
+  return helper.servePreview(e, $app, e.request.pathValue('token'), 'jpg');
+});
+routerAdd('GET', '/s/{token}/preview.png', (e) => {
+  const helper = require(__hooks + '/lib/product_share.js');
+  helper.headers(e);
+  return helper.servePreview(e, $app, e.request.pathValue('token'), 'png');
+});

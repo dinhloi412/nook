@@ -80,7 +80,7 @@ test('records and account setup survive a backend restart',async()=>{
 });
 test('photos upload privately, survive edits, reject invalid files and can be removed',async()=>{
   let current=(await request('/api/nook/store','GET',undefined,token)).data;
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64');
   async function upload(file,filename='photo.png',revision=current.revision){
     const form=new FormData();form.set('store',JSON.stringify(current.store));form.set('revision',String(revision));form.set('photoSpoolId',spool.id);form.set('photo',file,filename);
     const r=await fetch(base+'/api/nook/store',{method:'PUT',headers:{Authorization:token},body:form});return {status:r.status,data:await r.json()};
@@ -125,7 +125,7 @@ test('printed products persist independently, enforce ownership/revisions and pr
   assert.equal((await request('/api/nook/products','POST',{product:{...draft,weight:-1}},token)).status,400);
   assert.equal((await request('/api/nook/products','POST',{product:{...draft,spoolId:'missing-spool'}},token)).status,400);
   assert.equal((await request('/api/nook/products','POST',{product:draft},otherToken)).status,400);
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64');
   const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photo',new Blob([png],{type:'image/png'}),'product.png');
   const created=await fetch(base+'/api/nook/products',{method:'POST',headers:{Authorization:token},body:form});
   let product=await created.json();assert.equal(created.status,201,JSON.stringify(product));assert.equal(product.revision,0);assert.ok(product.photo);
@@ -183,7 +183,7 @@ test('a product combines owned spools, keeps historical snapshots and never cons
 test('multi-spool migration preserves legacy product names, photos and unknown per-spool weight',async()=>{
   const isolated=join(dir,'legacy-migration');await mkdir(join(isolated,'migrations'),{recursive:true});
   for(const name of ['1797140000_nook.js','1797140100_spool_photos.js','1797147000_printed_products.js','1797147100_product_filaments.js','1797150000_remove_demo.js'])await cp(resolve('backend/pb_migrations',name),join(isolated,'migrations',name));
-  const photoPath=join(isolated,'legacy.png');await writeFile(photoPath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64'));
+  const photoPath=join(isolated,'legacy.png');await writeFile(photoPath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64'));
   await writeFile(join(isolated,'migrations/1797147050_seed_legacy.js'),`migrate(app=>{
     const owner=new Record(app.findCollectionByNameOrId('nook_users'));owner.set('email','legacy@example.test');owner.setPassword(${JSON.stringify(password)});app.save(owner);
     const profile=new Record(app.findCollectionByNameOrId('nook_profiles'));profile.set('owner',owner.id);profile.set('displayName','Existing owner');profile.set('demo',true);profile.set('revision',4);app.save(profile);
@@ -208,7 +208,7 @@ test('product sharing publishes a neutral preview with scoped photos, owner cont
   const before=(await request('/api/nook/store','GET',undefined,token)).data;
   const source='https://makerworld.com/en/models/3498348-test#profileId-3996176';
   const draft={name:'Ornament <script>alert(1)</script>',material:'PLA',filaments:[{spoolId:spool.id,grams:17}],weight:12.5,printedAt:'2026-12-13',notes:'PRIVATE_NOTE owner@example.test '+source};
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=','base64');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64');
   const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photo',new Blob([png],{type:'image/png'}),'shared-product.png');
   const created=await fetch(base+'/api/nook/products',{method:'POST',headers:{Authorization:token},body:form});
   const product=await created.json();assert.equal(created.status,201,JSON.stringify(product));
@@ -223,22 +223,26 @@ test('product sharing publishes a neutral preview with scoped photos, owner cont
   assert.equal((await request('/api/collections/nook_product_shares/records','GET',undefined,token)).status,403);
   const preview=await fetch(base+path);const html=await preview.text();assert.equal(preview.status,200,html);
   assert.match(preview.headers.get('content-type'),/text\/html/);assert.equal(preview.headers.get('cache-control'),'no-store');
-  assert.ok(html.includes('12,5 g'));assert.match(html,/og:title/);assert.match(html,/og:image/);assert.ok(html.includes(base+path+'/image'));
+  assert.ok(html.includes('12,5 g'));assert.match(html,/og:title/);assert.match(html,/og:image/);assert.ok(html.includes(base+path+'/preview.png?v=2'));assert.ok(html.includes('og:image:width'));assert.ok(html.includes('content="1200"'));
   assert.ok(html.includes('Ornament &lt;script&gt;alert(1)&lt;/script&gt;'));assert.ok(!html.includes(source));assert.ok(!html.includes('Mẫu thiết kế'));assert.ok(!html.includes('makerworld.com'));
   for(const privateValue of ['<script>','PRIVATE_NOTE','owner@example.test',spool.id,product.id,'Nook','nook','authorization','pb_auth'])assert.ok(!html.includes(privateValue),privateValue);
   const image=await fetch(base+path+'/image');assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/image\/png/);
   assert.equal(image.headers.get('cache-control'),'no-store');assert.deepEqual(Buffer.from(await image.arrayBuffer()),png);
+  const previewImage=await fetch(base+path+'/preview.png?v=2');assert.equal(previewImage.status,200);assert.match(previewImage.headers.get('content-type'),/image\/png/);
+  const previewBytes=Buffer.from(await previewImage.arrayBuffer());assert.equal(previewBytes.readUInt32BE(16),1200);assert.equal(previewBytes.readUInt32BE(20),630);assert.equal(previewImage.headers.get('cache-control'),'no-store');
+  const headPreview=await fetch(base+path+'/preview.png',{method:'HEAD'});assert.equal(headPreview.status,200);assert.match(headPreview.headers.get('content-type'),/image\/png/);
+  assert.equal((await fetch(base+path+'/preview.jpg')).status,404);
   assert.notEqual((await fetch(base+`/api/files/nook_products/${product.id}/${product.photo.fileName}`)).status,200);
   const missing=await fetch(base+'/s/'+'x'.repeat(40));assert.equal(missing.status,404);assert.match(await missing.text(),/Liên kết không còn khả dụng/);
   const forwarded=await fetch(base+path,{headers:{'X-Forwarded-Proto':'https'}});const forwardedHTML=await forwarded.text();assert.ok(forwardedHTML.includes(base.replace('http:','https:')+path),forwardedHTML.match(/og:url[^>]+/)?.[0]||forwardedHTML);
   assert.deepEqual((await request(endpoint,'DELETE',undefined,token)).data,{path:null});
-  assert.equal((await fetch(base+path)).status,404);assert.equal((await fetch(base+path+'/image')).status,404);
+  assert.equal((await fetch(base+path)).status,404);assert.equal((await fetch(base+path+'/image')).status,404);assert.equal((await fetch(base+path+'/preview.png')).status,404);
   const next=(await request(endpoint,'POST',undefined,token)).data.path;assert.notEqual(next,path);assert.equal((await fetch(base+next)).status,200);
   const current=(await request('/api/nook/products','GET',undefined,token)).data.items.find(p=>p.id===product.id);assert.equal(current.revision,product.revision);assert.equal(current.notes,draft.notes);
   const edited=await request('/api/nook/products/'+product.id,'PUT',{revision:product.revision,product:{...draft,name:'Updated ornament',material:'Chưa xác định',filaments:[],weight:0},removePhoto:true},token);assert.equal(edited.status,200);
-  const updatedHTML=await (await fetch(base+next)).text();assert.ok(updatedHTML.includes('Updated ornament'));assert.ok(!updatedHTML.includes('og:image'));assert.ok(!updatedHTML.includes('Chưa xác định'));assert.equal((await fetch(base+next+'/image')).status,404);
+  const updatedHTML=await (await fetch(base+next)).text();assert.ok(updatedHTML.includes('Updated ornament'));assert.ok(!updatedHTML.includes('og:image'));assert.ok(!updatedHTML.includes('Chưa xác định'));assert.equal((await fetch(base+next+'/image')).status,404);assert.equal((await fetch(base+next+'/preview.png')).status,404);
   const removed=await fetch(base+'/api/nook/products/'+product.id,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:edited.data.revision})});assert.equal(removed.status,204);
-  assert.equal((await fetch(base+next)).status,404);assert.equal((await fetch(base+next+'/image')).status,404);
+  assert.equal((await fetch(base+next)).status,404);assert.equal((await fetch(base+next+'/image')).status,404);assert.equal((await fetch(base+next+'/preview.png')).status,404);
   assert.deepEqual((await request('/api/nook/store','GET',undefined,token)).data,before);
 });
 

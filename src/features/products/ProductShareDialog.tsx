@@ -69,7 +69,7 @@ export function ProductShareDialog({
       setBusy(false);
     }
   }
-  const url = state.path ? new URL(state.path, window.location.origin).href : '';
+  const url = state.path ? new URL(state.path + '?preview=2', window.location.origin).href : '';
   async function copy() {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
