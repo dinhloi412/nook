@@ -15,3 +15,5 @@ backend/pb_data/*
 .DS_Store
 *.log
 coverage/
+exports/
+__pycache__/

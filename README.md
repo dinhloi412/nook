@@ -75,6 +75,14 @@ npm run build
 
 Font Be Vietnam Pro tải từ Google Fonts, có font hệ thống dự phòng.
 
+## Landing độc lập của bộ sưu tập
+
+Chạy `npm run export:landing` trên máy có dữ liệu Nook để xuất `exports/filament/index.html`. Đây là một file HTML độc lập, nhúng toàn bộ ảnh, CSS và JavaScript; mở trực tiếp hoặc tải lên hosting tĩnh, không cần React server, PocketBase hay đăng nhập. Có tìm kiếm tiếng Việt không dấu, lọc chất liệu và xem ảnh lớn.
+
+Trang chỉ chứa tên, hãng, loại, màu và ảnh của cuộn nhựa. Giá mua, khối lượng, ghi chú, vị trí, lịch sử, thông tin tài khoản và token không được xuất. Đây là bản chụp dữ liệu tại thời điểm xuất, không tự đồng bộ; chạy lại lệnh để cập nhật. File xuất chứa ảnh thực tế nên được bỏ qua trong Git. Nook không có thêm chức năng chia sẻ.
+
+Để dùng DB hoặc vị trí xuất khác: `python3 scripts/export-landing.py --database /path/data.db --storage /path/storage --output /path/index.html`. Với DB nhiều tài khoản, thêm `--owner <id>` để chọn chủ kho. Script mở SQLite ở chế độ chỉ đọc và không thay đổi DB. Kiểm tra bằng `npm run test:landing`.
+
 ## Tiện ích giao diện
 
 - Trang chủ mở nhanh ứng dụng và thêm cuộn nhựa, phần ý tưởng tương lai nằm bên dưới.

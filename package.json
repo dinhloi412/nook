@@ -9,6 +9,8 @@
     "test": "vitest run",
     "preview": "vite preview",
     "db": "sh backend/start.sh",
+    "export:landing": "python3 scripts/export-landing.py",
+    "test:landing": "node --test landing/check.mjs && python3 -m unittest discover -s scripts -p 'test_*.py'",
     "test:db": "node --test backend/tests/integration.mjs"
   },
   "dependencies": {
