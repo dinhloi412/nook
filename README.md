@@ -46,6 +46,8 @@ Trang quản trị PocketBase: `http://127.0.0.1:8090/_/`. Nếu cần tạo sup
 
 ## Triển khai VPS
 
+Để chạy toàn bộ bằng Docker (frontend Nginx và PocketBase, volume dữ liệu riêng), xem [deploy/README.md](deploy/README.md) và `compose.yaml`. Bản cấu hình dành cho VPS hiện tại dùng cổng LAN 8082 và nối với network của Cloudflare Tunnel sẵn có.
+
 - Dùng bản PocketBase Linux đúng kiến trúc VPS; không dùng bản macOS của máy phát triển.
 - Giữ nguyên thư mục `backend/pb_data` qua các lần deploy; sao lưu ra ngoài VPS.
 - Tạo tài khoản chủ trước khi công khai portal.

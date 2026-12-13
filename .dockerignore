@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.env
+.env.*
+backend/bin
+backend/pb_data
+exports
+coverage
+**/__pycache__
+*.log
+.local-imports
