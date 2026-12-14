@@ -1,18 +1,23 @@
 // @vitest-environment jsdom
 import { inventoryFixture } from '../../test/inventoryFixture';
-import { beforeEach, afterEach, expect, it } from 'vitest';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProductsPage } from './ProductsPage';
-import type { Product, ProductRepository } from './products';
+import type { GalleryItem, Product, ProductRepository } from './products';
+
+vi.mock('../../lib/photos', async (original) => ({
+  ...(await original<typeof import('../../lib/photos')>()),
+  protectedPhotoUrl: async (photo: { fileName: string }) => `blob:${photo.fileName}`,
+}));
 let items: Product[];
 let fail = false;
-let savedPhoto: File | null | undefined;
+let savedPhotos: GalleryItem[] | undefined;
 const repository: ProductRepository = {
   list: async () => structuredClone(items),
-  save: async (draft, current, photo) => {
+  save: async (draft, current, photos) => {
     if (fail) throw new Error('Chưa kết nối được máy chủ.');
-    savedPhoto = photo;
+    savedPhotos = photos;
     const filaments = draft.filaments.map((f) => {
       const source =
         current?.filaments.find((old) => old.spoolId === f.spoolId) ??
@@ -31,7 +36,12 @@ const repository: ProductRepository = {
       id: current?.id ?? 'product-1',
       revision: (current?.revision ?? -1) + 1,
       createdAt: current?.createdAt ?? '2026-12-13T01:00:00Z',
-      photo: null,
+      photos: photos
+        ? photos.map((item) => ({
+            recordId: 'product-1',
+            fileName: typeof item === 'string' ? item : item.name,
+          }))
+        : (current?.photos ?? []),
     };
     items = [product, ...items.filter((p) => p.id !== product.id)];
     return structuredClone(product);
@@ -44,7 +54,7 @@ const repository: ProductRepository = {
 beforeEach(() => {
   items = [];
   fail = false;
-  savedPhoto = undefined;
+  savedPhotos = undefined;
   URL.createObjectURL = () => 'blob:product-preview';
   URL.revokeObjectURL = () => {};
   HTMLDialogElement.prototype.showModal = function () {
@@ -72,7 +82,7 @@ it('shows a short, safe source link without changing the original note', async (
       printedAt: '2026-12-13',
       createdAt: '2026-12-13T01:00:00Z',
       notes: link,
-      photo: null,
+      photos: [],
     },
   ];
   const user = userEvent.setup();
@@ -113,13 +123,13 @@ it('adds an illustrated product, edits it, opens its details and confirms deleti
   await user.type(dialog.getByRole('spinbutton', { name: /^Khối lượng thành phẩm/ }), '85.5');
   await user.type(dialog.getByRole('textbox', { name: 'Ghi chú' }), 'Layer 0.2 mm');
   const photo = new File(['photo'], 'finished-product.jpg', { type: 'image/jpeg' });
-  await user.upload(dialog.getByLabelText('Chọn ảnh thực tế'), photo);
-  expect(dialog.getByRole('img', { name: 'Ảnh thành phẩm vừa chọn' })).toBeTruthy();
+  await user.upload(dialog.getByLabelText('Chọn ảnh sản phẩm'), photo);
+  expect(dialog.getByRole('img', { name: 'Ảnh 1 vừa chọn' })).toBeTruthy();
   await user.click(dialog.getByRole('button', { name: 'Lưu sản phẩm' }));
   await screen.findByRole('heading', { name: 'Chậu cây mini' });
   expect(items[0].weight).toBe(85.5);
   expect(items[0].filaments.map((f) => f.grams)).toEqual([70, 15.5]);
-  expect(savedPhoto).toBe(photo);
+  expect(savedPhotos).toEqual([photo]);
   expect(inventoryFixture.spools).toEqual(original);
   await user.click(screen.getByRole('button', { name: 'Xem chi tiết Chậu cây mini' }));
   dialog = within(screen.getByRole('dialog'));
@@ -180,7 +190,7 @@ it('filters the collection by material and unaccented names', async () => {
       printedAt: '2026-12-13',
       createdAt: '2026-12-13T01:00:00Z',
       notes: '',
-      photo: null,
+      photos: [],
     },
     {
       id: 'two',
@@ -192,7 +202,7 @@ it('filters the collection by material and unaccented names', async () => {
       printedAt: '2026-12-13',
       createdAt: '2026-12-13T01:00:00Z',
       notes: '',
-      photo: null,
+      photos: [],
     },
   ];
   const user = userEvent.setup();
@@ -246,4 +256,88 @@ it('validates each spool row, permits unknown grams and filters mixed products b
   );
   await user.type(screen.getByRole('textbox', { name: 'Tìm sản phẩm' }), 'cam dat');
   expect(screen.getByRole('heading', { name: 'Sản phẩm nhiều màu' })).toBeTruthy();
+});
+
+const jpg = (name: string) => new File([name], name, { type: 'image/jpeg' });
+const stored = (...names: string[]): Product => ({
+  id: 'gallery',
+  revision: 0,
+  name: 'Đèn gốm xoắn',
+  material: 'PLA',
+  filaments: [],
+  weight: 0,
+  printedAt: '2026-12-13',
+  createdAt: '2026-12-13T01:00:00Z',
+  notes: '',
+  photos: names.map((fileName) => ({ recordId: 'gallery', fileName })),
+});
+const editGallery = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'Chỉnh sửa sản phẩm Đèn gốm xoắn' }));
+  return within(screen.getByRole('dialog'));
+};
+it('saves several photos with removed ones dropped and the chosen cover first', async () => {
+  items = [stored('old-a.jpg', 'old-b.jpg')];
+  const user = userEvent.setup();
+  render(<Page />);
+  const dialog = await editGallery(user);
+  const front = jpg('front.jpg');
+  const side = jpg('side.jpg');
+  await user.upload(dialog.getByLabelText('Chọn ảnh sản phẩm'), [front, side]);
+  await user.click(dialog.getByRole('button', { name: 'Bỏ ảnh 1' }));
+  // old-b, front, side
+  await user.click(dialog.getByRole('button', { name: 'Đặt ảnh 3 làm ảnh bìa' }));
+  await user.click(dialog.getByRole('button', { name: 'Lưu sản phẩm' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(savedPhotos).toEqual([side, 'old-b.jpg', front]);
+});
+it('leaves photos alone when they are not changed and can undo photo changes', async () => {
+  items = [stored('old-a.jpg')];
+  const user = userEvent.setup();
+  render(<Page />);
+  const dialog = await editGallery(user);
+  await user.click(dialog.getByRole('button', { name: 'Bỏ ảnh 1' }));
+  await user.click(dialog.getByRole('button', { name: 'Hoàn tác thay đổi ảnh' }));
+  await user.type(dialog.getByRole('textbox', { name: 'Ghi chú' }), 'In lại');
+  await user.click(dialog.getByRole('button', { name: 'Lưu sản phẩm' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(savedPhotos).toBeUndefined();
+});
+it('limits a gallery to eight photos and reports unsupported files', async () => {
+  items = [stored()];
+  const user = userEvent.setup({ applyAccept: false });
+  render(<Page />);
+  const dialog = await editGallery(user);
+  await user.upload(dialog.getByLabelText('Chọn ảnh sản phẩm'), [
+    new File(['x'], 'model.heic', { type: 'image/heic' }),
+    ...Array.from({ length: 9 }, (_, n) => jpg(`photo-${n}.jpg`)),
+  ]);
+  const alert = dialog.getByRole('alert').textContent;
+  expect(alert).toContain('HEIC');
+  expect(alert).toContain('8 ảnh');
+  expect(dialog.getAllByRole('button', { name: /^Bỏ ảnh/ })).toHaveLength(8);
+  expect((dialog.getByRole('button', { name: 'Chọn ảnh' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+});
+it('browses the gallery in product details and shows the cover in the list', async () => {
+  items = [stored('cover.jpg', 'back.jpg', 'detail.jpg')];
+  const user = userEvent.setup();
+  render(<Page />);
+  const row = within(await screen.findByRole('listitem'));
+  expect(row.getByText(/3 ảnh/)).toBeTruthy();
+  await waitFor(() => expect(row.getByRole('img').getAttribute('src')).toBe('blob:cover.jpg'));
+  await user.click(row.getByRole('button', { name: 'Xem chi tiết Đèn gốm xoắn' }));
+  const gallery = within(screen.getByRole('group', { name: 'Ảnh của Đèn gốm xoắn' }));
+  const shown = () => gallery.getByRole('img', { name: /ảnh \d\/3/i }).getAttribute('src');
+  await waitFor(() => expect(shown()).toBe('blob:cover.jpg'));
+  await user.click(gallery.getByRole('button', { name: 'Ảnh sau' }));
+  await waitFor(() => expect(shown()).toBe('blob:back.jpg'));
+  await user.click(gallery.getByRole('button', { name: 'Xem ảnh 3' }));
+  await waitFor(() => expect(shown()).toBe('blob:detail.jpg'));
+  expect(gallery.getByRole('button', { name: 'Xem ảnh 3' }).getAttribute('aria-current')).toBe(
+    'true',
+  );
+  await user.keyboard('{ArrowRight}');
+  await waitFor(() => expect(shown()).toBe('blob:cover.jpg'));
+  expect(gallery.getByText('1 / 3')).toBeTruthy();
 });

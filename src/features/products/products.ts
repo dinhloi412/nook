@@ -10,6 +10,9 @@ export type ProductFilament = FilamentUsage & {
   color: string;
   colorName: string;
 };
+export const MAX_PRODUCT_PHOTOS = 8;
+/** A stored file name to keep, or a new file to upload. The first item is the cover. */
+export type GalleryItem = string | File;
 export type ProductDraft = {
   name: string;
   material: string;
@@ -23,7 +26,7 @@ export type Product = Omit<ProductDraft, 'filaments'> & {
   id: string;
   revision: number;
   createdAt: string;
-  photo: PhotoRef | null;
+  photos: PhotoRef[];
 };
 export function productMaterials(product: Pick<Product, 'filaments' | 'material'>) {
   return [
@@ -34,7 +37,7 @@ export function productMaterials(product: Pick<Product, 'filaments' | 'material'
 }
 export interface ProductRepository {
   list(): Promise<Product[]>;
-  save(draft: ProductDraft, current: Product | null, photo?: File | null): Promise<Product>;
+  save(draft: ProductDraft, current: Product | null, photos?: GalleryItem[]): Promise<Product>;
   remove(current: Product): Promise<void>;
 }
 export function productError(error: unknown) {
@@ -51,16 +54,21 @@ export function productsFor(userId: string): ProductRepository {
       requireUser(userId);
       return (await pb.send<{ items: Product[] }>('/api/nook/products', { method: 'GET' })).items;
     },
-    async save(product, current, photo) {
+    async save(product, current, photos) {
       requireUser(userId);
       const path = '/api/nook/products' + (current ? '/' + encodeURIComponent(current.id) : '');
       const method = current ? 'PUT' : 'POST';
-      if (photo !== undefined) {
+      if (photos) {
         const body = new FormData();
         body.set('product', JSON.stringify(product));
         if (current) body.set('revision', String(current.revision));
-        if (photo) body.set('photo', photo);
-        else body.set('removePhoto', 'true');
+        let uploads = 0;
+        const order = photos.map((item) => {
+          if (typeof item === 'string') return item;
+          body.append('photos', item);
+          return uploads++;
+        });
+        body.set('photoOrder', JSON.stringify(order));
         return pb.send<Product>(path, { method, body });
       }
       return pb.send<Product>(path, {

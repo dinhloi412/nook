@@ -251,3 +251,107 @@
     grid-column: 1 / -1;
   }
 }
+
+.photo-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.photo-tiles li {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.photo-tile-image {
+  position: relative;
+  aspect-ratio: 1;
+  background: #edf2ec;
+}
+.photo-tile-image > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-tile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.photo-tile-actions .icon-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.photo-tile-actions .photo-remove {
+  margin-left: auto;
+}
+.photo-cover {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  padding-left: 10px;
+}
+
+.product-gallery-stage {
+  position: relative;
+}
+.product-gallery-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 44px;
+  min-height: 44px;
+  background: #fff;
+  border: 1px solid #d9e2d7;
+}
+.product-gallery-arrow.previous {
+  left: 10px;
+}
+.product-gallery-arrow.next {
+  right: 10px;
+}
+.product-gallery-count {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: #fff;
+  border: 1px solid #d9e2d7;
+  border-radius: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 9px;
+}
+.product-gallery-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.product-gallery-thumbs li {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #edf2ec;
+}
+.product-gallery-thumbs li > button {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.product-gallery-thumbs li > button[aria-current='true'] {
+  box-shadow: inset 0 0 0 3px var(--green);
+}
+.product-gallery-thumbs li > button:focus-visible {
+  outline-offset: -3px;
+}

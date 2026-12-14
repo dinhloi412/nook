@@ -126,34 +126,87 @@ test('printed products persist independently, enforce ownership/revisions and pr
   assert.equal((await request('/api/nook/products','POST',{product:{...draft,spoolId:'missing-spool'}},token)).status,400);
   assert.equal((await request('/api/nook/products','POST',{product:draft},otherToken)).status,400);
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64');
-  const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photo',new Blob([png],{type:'image/png'}),'product.png');
+  const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photoOrder','[0]');form.set('photos',new Blob([png],{type:'image/png'}),'product.png');
   const created=await fetch(base+'/api/nook/products',{method:'POST',headers:{Authorization:token},body:form});
-  let product=await created.json();assert.equal(created.status,201,JSON.stringify(product));assert.equal(product.revision,0);assert.ok(product.photo);
+  let product=await created.json();assert.equal(created.status,201,JSON.stringify(product));assert.equal(product.revision,0);assert.equal(product.photos.length,1);
   assert.equal((await request('/api/nook/products','GET',undefined,token)).data.items[0].name,draft.name);
   assert.deepEqual((await request('/api/nook/products','GET',undefined,otherToken)).data.items,[]);
   const foreignEdit=await request('/api/nook/products/'+product.id,'PUT',{product:draft,revision:0},otherToken);assert.equal(foreignEdit.status,404,JSON.stringify(foreignEdit.data));
   assert.equal((await request('/api/nook/products/'+product.id,'DELETE',{revision:0},otherToken)).status,404);
   assert.equal((await request('/api/collections/nook_products/records/'+product.id,'PATCH',{name:'Bypass'},token)).status,403);
-  const filePath=`/api/files/nook_products/${product.id}/${product.photo.fileName}`;
+  const filePath=`/api/files/nook_products/${product.id}/${product.photos[0].fileName}`;
   assert.notEqual((await fetch(base+filePath)).status,200);
   const ownerFileToken=(await request('/api/files/token','POST',{},token)).data.token;
   const otherFileToken=(await request('/api/files/token','POST',{},otherToken)).data.token;
   assert.equal((await fetch(base+filePath+'?token='+ownerFileToken)).status,200);
   assert.notEqual((await fetch(base+filePath+'?token='+otherFileToken)).status,200);
-  const invalidPhoto=new FormData();invalidPhoto.set('product',JSON.stringify(draft));invalidPhoto.set('revision','0');invalidPhoto.set('photo',new Blob(['not an image'],{type:'image/png'}),'bad.png');
+  const invalidPhoto=new FormData();invalidPhoto.set('product',JSON.stringify(draft));invalidPhoto.set('revision','0');invalidPhoto.set('photoOrder','[0]');invalidPhoto.set('photos',new Blob(['not an image'],{type:'image/png'}),'bad.png');
   assert.equal((await fetch(base+'/api/nook/products/'+product.id,{method:'PUT',headers:{Authorization:token},body:invalidPhoto})).status,400);
   assert.equal((await request('/api/nook/products','GET',undefined,token)).data.items[0].revision,0);
   const results=await Promise.all(['Bản A','Bản B'].map(name=>request('/api/nook/products/'+product.id,'PUT',{product:{...draft,name},revision:0},token)));
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
-  product=results.find(r=>r.status===200).data;assert.equal(product.revision,1);assert.ok(product.photo);
+  product=results.find(r=>r.status===200).data;assert.equal(product.revision,1);assert.equal(product.photos.length,1);
   assert.equal((await request('/api/nook/products/'+product.id,'DELETE',{revision:0},token)).status,409);
-  const removedPhoto=await request('/api/nook/products/'+product.id,'PUT',{product:{...draft,name:product.name},revision:product.revision,removePhoto:true},token);
-  assert.equal(removedPhoto.status,200);product=removedPhoto.data;assert.equal(product.photo,null);
+  const removedPhoto=await request('/api/nook/products/'+product.id,'PUT',{product:{...draft,name:product.name},revision:product.revision,photoOrder:[]},token);
+  assert.equal(removedPhoto.status,200);product=removedPhoto.data;assert.deepEqual(product.photos,[]);
   assert.notEqual((await fetch(base+filePath+'?token='+ownerFileToken)).status,200);
   const deleted=await fetch(base+'/api/nook/products/'+product.id,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:product.revision})});
   assert.equal(deleted.status,204);
   assert.deepEqual((await request('/api/nook/products','GET',undefined,token)).data.items,[]);
   assert.deepEqual((await request('/api/nook/store','GET',undefined,token)).data,before);
+});
+
+test('a product keeps an ordered photo gallery with a cover, limits and private files',async()=>{
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64');
+  const draft={name:'Gallery model',material:'PLA',filaments:[],weight:0,printedAt:'2026-12-13',notes:''};
+  const send=async(url,method,order,names,extra={},bytes=png)=>{
+    const form=new FormData();form.set('product',JSON.stringify(draft));
+    if(order!==undefined)form.set('photoOrder',JSON.stringify(order));
+    for(const [key,value] of Object.entries(extra))form.set(key,String(value));
+    for(const name of names)form.append('photos',new Blob([bytes],{type:'image/png'}),name);
+    const r=await fetch(base+url,{method,headers:{Authorization:token},body:form});return {status:r.status,data:await r.json()};
+  };
+  const names=list=>list.map(p=>p.fileName.split('_')[0]);
+  const created=await send('/api/nook/products','POST',[1,0],['alpha.png','beta.png']);
+  assert.equal(created.status,201,JSON.stringify(created.data));
+  let product=created.data;assert.deepEqual(names(product.photos),['beta','alpha']);
+  const url='/api/nook/products/'+product.id;
+  const [beta,alpha]=product.photos.map(p=>p.fileName);
+  const fileToken=(await request('/api/files/token','POST',{},token)).data.token;
+  const fileStatus=async name=>(await fetch(base+`/api/files/nook_products/${product.id}/${name}?token=${fileToken}`)).status;
+  assert.equal(await fileStatus(alpha),200);assert.equal(await fileStatus(beta),200);
+
+  const reordered=await send(url,'PUT',[alpha,0],['gamma.png'],{revision:product.revision});
+  assert.equal(reordered.status,200,JSON.stringify(reordered.data));product=reordered.data;
+  assert.deepEqual(names(product.photos),['alpha','gamma']);assert.equal(product.photos[0].fileName,alpha);
+  assert.notEqual(await fileStatus(beta),200);assert.equal(await fileStatus(alpha),200);
+
+  const kept=await request(url,'PUT',{product:draft,revision:product.revision},token);
+  assert.equal(kept.status,200);assert.deepEqual(kept.data.photos,product.photos);product=kept.data;
+
+  for(const [order,files] of [
+    [['someone-else.png'],[]],[[alpha,alpha],[]],[[1],['x.png']],[[0],[]],[[alpha],['unused.png']],
+    [undefined,['unordered.png']],[{},[]],
+    [[0,1,2,3,4,5,6,7,8],Array.from({length:9},(_,i)=>`n${i}.png`)],
+  ]){
+    const rejected=await send(url,'PUT',order,files,{revision:product.revision});
+    assert.equal(rejected.status,400,JSON.stringify([order,rejected.data]));
+  }
+  for(const legacy of [{removePhoto:true}]){
+    const rejected=await send(url,'PUT',undefined,[],{revision:product.revision,...legacy});
+    assert.equal(rejected.status,409,JSON.stringify(rejected.data));
+  }
+  const legacyForm=new FormData();legacyForm.set('product',JSON.stringify(draft));legacyForm.set('revision',String(product.revision));legacyForm.set('photo',new Blob([png],{type:'image/png'}),'old-tab.png');
+  assert.equal((await fetch(base+url,{method:'PUT',headers:{Authorization:token},body:legacyForm})).status,409);
+  assert.deepEqual((await request('/api/nook/products','GET',undefined,token)).data.items[0].photos,product.photos);
+
+  const big=Buffer.concat([png,Buffer.alloc(9*1024*1024)]);
+  const large=await send(url,'PUT',[0,1,2,3],['one.png','two.png','three.png','four.png'],{revision:product.revision},big);
+  assert.equal(large.status,200,JSON.stringify(large.data));product=large.data;assert.equal(product.photos.length,4);
+
+  const cleared=await send(url,'PUT',[],[],{revision:product.revision});
+  assert.equal(cleared.status,200,JSON.stringify(cleared.data));assert.deepEqual(cleared.data.photos,[]);
+  assert.equal((await fetch(base+url,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:cleared.data.revision})})).status,204);
 });
 
 test('a product combines owned spools, keeps historical snapshots and never consumes inventory',async()=>{
@@ -182,7 +235,7 @@ test('a product combines owned spools, keeps historical snapshots and never cons
 
 test('multi-spool migration preserves legacy product names, photos and unknown per-spool weight',async()=>{
   const isolated=join(dir,'legacy-migration');await mkdir(join(isolated,'migrations'),{recursive:true});
-  for(const name of ['1797140000_nook.js','1797140100_spool_photos.js','1797147000_printed_products.js','1797147100_product_filaments.js','1797150000_remove_demo.js'])await cp(resolve('backend/pb_migrations',name),join(isolated,'migrations',name));
+  for(const name of ['1797140000_nook.js','1797140100_spool_photos.js','1797147000_printed_products.js','1797147100_product_filaments.js','1797150000_remove_demo.js','1797151000_product_gallery.js'])await cp(resolve('backend/pb_migrations',name),join(isolated,'migrations',name));
   const photoPath=join(isolated,'legacy.png');await writeFile(photoPath,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64'));
   await writeFile(join(isolated,'migrations/1797147050_seed_legacy.js'),`migrate(app=>{
     const owner=new Record(app.findCollectionByNameOrId('nook_users'));owner.set('email','legacy@example.test');owner.setPassword(${JSON.stringify(password)});app.save(owner);
@@ -201,6 +254,13 @@ test('multi-spool migration preserves legacy product names, photos and unknown p
     const p=app.findRecordsByFilter('nook_profiles','displayName = "Existing owner"','',1,0)[0];if(!p||p.getInt('revision')!==4)throw new Error('Profile changed');
     if(app.findRecordsByFilter('nook_spools','externalId = "legacy-spool"','',1,0).length!==1)throw new Error('Inventory changed');
   });`);
+  await writeFile(join(isolated,'migrations/1797151100_verify_gallery.js'),`migrate(app=>{
+    const r=app.findRecordsByFilter('nook_products','name = "Legacy model"','',1,0)[0];const photos=r.getStringSlice('photo');
+    if(photos.length!==1||!photos[0].startsWith('legacy'))throw new Error('Legacy photo did not become a gallery');
+    const fs=app.newFilesystem();try{if(!fs.exists(r.baseFilesPath()+'/'+photos[0]))throw new Error('Legacy photo file is missing');}finally{fs.close();}
+    if(app.findRecordsByFilter('nook_products','name = "Unlinked model"','',1,0)[0].getStringSlice('photo').length!==0)throw new Error('Photo appeared from nowhere');
+    if(app.findCollectionByNameOrId('nook_products').fields.getByName('photo').maxSelect!==8)throw new Error('Gallery limit is wrong');
+  });`);
   execFileSync(resolve('backend/bin/pocketbase'),['migrate','up',`--dir=${join(isolated,'data')}`,`--migrationsDir=${join(isolated,'migrations')}`,`--hooksDir=${resolve('backend/pb_hooks')}`],{stdio:'pipe',timeout:15000});
 });
 
@@ -209,7 +269,7 @@ test('product sharing publishes a neutral preview with scoped photos, owner cont
   const source='https://makerworld.com/en/models/3498348-test#profileId-3996176';
   const draft={name:'Ornament <script>alert(1)</script>',material:'PLA',filaments:[{spoolId:spool.id,grams:17}],weight:12.5,printedAt:'2026-12-13',notes:'PRIVATE_NOTE owner@example.test '+source};
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=','base64');
-  const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photo',new Blob([png],{type:'image/png'}),'shared-product.png');
+  const form=new FormData();form.set('product',JSON.stringify(draft));form.set('photoOrder','[0,1]');form.set('photos',new Blob([png],{type:'image/png'}),'private-cover.png');form.append('photos',new Blob([png],{type:'image/png'}),'private-second.png');
   const created=await fetch(base+'/api/nook/products',{method:'POST',headers:{Authorization:token},body:form});
   const product=await created.json();assert.equal(created.status,201,JSON.stringify(product));
   const endpoint='/api/nook/products/'+product.id+'/share';
@@ -226,20 +286,26 @@ test('product sharing publishes a neutral preview with scoped photos, owner cont
   assert.ok(html.includes('12,5 g'));assert.match(html,/og:title/);assert.match(html,/og:image/);assert.ok(html.includes(base+path+'/preview.png?v=2'));assert.ok(html.includes('og:image:width'));assert.ok(html.includes('content="1200"'));
   assert.ok(html.includes('Ornament &lt;script&gt;alert(1)&lt;/script&gt;'));assert.ok(!html.includes(source));assert.ok(!html.includes('Mẫu thiết kế'));assert.ok(!html.includes('makerworld.com'));
   for(const privateValue of ['<script>','PRIVATE_NOTE','owner@example.test',spool.id,product.id,'Nook','nook','authorization','pb_auth'])assert.ok(!html.includes(privateValue),privateValue);
+  assert.ok(!html.includes('private_'),'original file names stay private');
+  for(const part of ['/image/2','/thumb/1','/thumb/2','href="#anh-2"','id="anh-2"'])assert.ok(html.includes(part),part);
+  const second=await fetch(base+path+'/image/2');assert.equal(second.status,200);assert.match(second.headers.get('content-type'),/image\/png/);assert.equal(second.headers.get('cache-control'),'no-store');
+  const thumb=await fetch(base+path+'/thumb/2');assert.equal(thumb.status,200);assert.match(thumb.headers.get('content-type'),/image\/png/);
+  for(const missingPhoto of ['/image/3','/image/0','/thumb/9','/image/x'])assert.equal((await fetch(base+path+missingPhoto)).status,404,missingPhoto);
   const image=await fetch(base+path+'/image');assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/image\/png/);
   assert.equal(image.headers.get('cache-control'),'no-store');assert.deepEqual(Buffer.from(await image.arrayBuffer()),png);
   const previewImage=await fetch(base+path+'/preview.png?v=2');assert.equal(previewImage.status,200);assert.match(previewImage.headers.get('content-type'),/image\/png/);
   const previewBytes=Buffer.from(await previewImage.arrayBuffer());assert.equal(previewBytes.readUInt32BE(16),1200);assert.equal(previewBytes.readUInt32BE(20),630);assert.equal(previewImage.headers.get('cache-control'),'no-store');
   const headPreview=await fetch(base+path+'/preview.png',{method:'HEAD'});assert.equal(headPreview.status,200);assert.match(headPreview.headers.get('content-type'),/image\/png/);
   assert.equal((await fetch(base+path+'/preview.jpg')).status,404);
-  assert.notEqual((await fetch(base+`/api/files/nook_products/${product.id}/${product.photo.fileName}`)).status,200);
+  assert.notEqual((await fetch(base+`/api/files/nook_products/${product.id}/${product.photos[0].fileName}`)).status,200);
   const missing=await fetch(base+'/s/'+'x'.repeat(40));assert.equal(missing.status,404);assert.match(await missing.text(),/Liên kết không còn khả dụng/);
   const forwarded=await fetch(base+path,{headers:{'X-Forwarded-Proto':'https'}});const forwardedHTML=await forwarded.text();assert.ok(forwardedHTML.includes(base.replace('http:','https:')+path),forwardedHTML.match(/og:url[^>]+/)?.[0]||forwardedHTML);
   assert.deepEqual((await request(endpoint,'DELETE',undefined,token)).data,{path:null});
   assert.equal((await fetch(base+path)).status,404);assert.equal((await fetch(base+path+'/image')).status,404);assert.equal((await fetch(base+path+'/preview.png')).status,404);
+  assert.equal((await fetch(base+path+'/image/2')).status,404);assert.equal((await fetch(base+path+'/thumb/2')).status,404);
   const next=(await request(endpoint,'POST',undefined,token)).data.path;assert.notEqual(next,path);assert.equal((await fetch(base+next)).status,200);
   const current=(await request('/api/nook/products','GET',undefined,token)).data.items.find(p=>p.id===product.id);assert.equal(current.revision,product.revision);assert.equal(current.notes,draft.notes);
-  const edited=await request('/api/nook/products/'+product.id,'PUT',{revision:product.revision,product:{...draft,name:'Updated ornament',material:'Chưa xác định',filaments:[],weight:0},removePhoto:true},token);assert.equal(edited.status,200);
+  const edited=await request('/api/nook/products/'+product.id,'PUT',{revision:product.revision,product:{...draft,name:'Updated ornament',material:'Chưa xác định',filaments:[],weight:0},photoOrder:[]},token);assert.equal(edited.status,200);
   const updatedHTML=await (await fetch(base+next)).text();assert.ok(updatedHTML.includes('Updated ornament'));assert.ok(!updatedHTML.includes('og:image'));assert.ok(!updatedHTML.includes('Chưa xác định'));assert.equal((await fetch(base+next+'/image')).status,404);assert.equal((await fetch(base+next+'/preview.png')).status,404);
   const removed=await fetch(base+'/api/nook/products/'+product.id,{method:'DELETE',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({revision:edited.data.revision})});assert.equal(removed.status,204);
   assert.equal((await fetch(base+next)).status,404);assert.equal((await fetch(base+next+'/image')).status,404);assert.equal((await fetch(base+next+'/preview.png')).status,404);

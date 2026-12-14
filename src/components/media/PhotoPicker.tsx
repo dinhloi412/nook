@@ -2,20 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
 import type { PhotoRef } from '../../features/inventory/data';
 import { PHOTO_ACCEPT, validatePhotoFile } from '../../lib/photos';
-import type { PhotoCollection } from '../../lib/photos';
 import { SpoolPhoto } from './SpoolPhoto';
 export function PhotoPicker({
   existing,
   file,
   onChange,
   disabled,
-  collection = 'nook_spools',
 }: {
   existing?: PhotoRef | null;
   file: File | null | undefined;
   onChange: (file: File | null | undefined) => void;
   disabled: boolean;
-  collection?: PhotoCollection;
 }) {
   const gallery = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -47,24 +44,9 @@ export function PhotoPicker({
       <div className="photo-picker-row">
         <div className="photo-preview">
           {preview ? (
-            <img
-              src={preview}
-              alt={
-                collection === 'nook_products'
-                  ? 'Ảnh thành phẩm vừa chọn'
-                  : 'Ảnh cuộn nhựa vừa chọn'
-              }
-            />
+            <img src={preview} alt="Ảnh cuộn nhựa vừa chọn" />
           ) : file === undefined && existing ? (
-            <SpoolPhoto
-              photo={existing}
-              name={
-                collection === 'nook_products'
-                  ? 'thành phẩm đang chỉnh sửa'
-                  : 'cuộn nhựa đang chỉnh sửa'
-              }
-              collection={collection}
-            />
+            <SpoolPhoto photo={existing} name="cuộn nhựa đang chỉnh sửa" />
           ) : (
             <Camera size={28} aria-hidden="true" />
           )}

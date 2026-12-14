@@ -1,3 +1,5 @@
+// Eight photos of 10 MB each, plus the product fields.
+const PRODUCT_BODY_LIMIT = 85 * 1024 * 1024;
 routerAdd(
   'GET',
   '/api/nook/products',
@@ -19,20 +21,21 @@ routerAdd(
   'POST',
   '/api/nook/products',
   (e) => {
-    const { body, file } = require(__hooks + '/lib/product_request.js').read(e, false);
+    const { body, files } = require(__hooks + '/lib/product_request.js').read(e, false);
     let result;
     $app.runInTransaction((tx) => {
-      result = require(__hooks + '/lib/products.js').save(tx, e.auth.id, null, body, file);
+      result = require(__hooks + '/lib/products.js').save(tx, e.auth.id, null, body, files);
     });
     return e.json(201, result);
   },
   $apis.requireAuth('nook_users'),
+  $apis.bodyLimit(PRODUCT_BODY_LIMIT),
 );
 routerAdd(
   'PUT',
   '/api/nook/products/{id}',
   (e) => {
-    const { body, file } = require(__hooks + '/lib/product_request.js').read(e, true);
+    const { body, files } = require(__hooks + '/lib/product_request.js').read(e, true);
     let result;
     $app.runInTransaction((tx) => {
       result = require(__hooks + '/lib/products.js').save(
@@ -40,12 +43,13 @@ routerAdd(
         e.auth.id,
         e.request.pathValue('id'),
         body,
-        file,
+        files,
       );
     });
     return e.json(200, result);
   },
   $apis.requireAuth('nook_users'),
+  $apis.bodyLimit(PRODUCT_BODY_LIMIT),
 );
 routerAdd(
   'DELETE',

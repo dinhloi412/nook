@@ -49,3 +49,26 @@ it('all repositories block reads and writes before sending when the account chan
     await expect(operation()).rejects.toThrow('Phiên đăng nhập đã thay đổi');
   expect(send).not.toHaveBeenCalled();
 });
+it('sends new gallery files with the wanted order, and no photo fields when unchanged', async () => {
+  signIn('owner');
+  const send = vi.spyOn(pb, 'send').mockResolvedValue({});
+  const draft = {
+    name: 'Model',
+    material: 'PLA',
+    weight: 0,
+    printedAt: '2026-12-13',
+    notes: '',
+    filaments: [],
+  };
+  const first = new File(['1'], 'first.jpg', { type: 'image/jpeg' });
+  const second = new File(['2'], 'second.jpg', { type: 'image/jpeg' });
+  await productsFor('owner').save(draft, null, [second, 'kept.jpg', first]);
+  const body = send.mock.calls[0][1]!.body as FormData;
+  expect(JSON.parse(body.get('photoOrder') as string)).toEqual([0, 'kept.jpg', 1]);
+  expect(body.getAll('photos').map((file) => (file as File).name)).toEqual([
+    'second.jpg',
+    'first.jpg',
+  ]);
+  await productsFor('owner').save(draft, null);
+  expect(send.mock.calls[1][1]!.body).toEqual({ product: draft });
+});

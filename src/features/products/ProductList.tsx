@@ -27,6 +27,7 @@ export function ProductList({
         const metadata = [
           materials.join(' + '),
           p.filaments.length ? `${p.filaments.length} cuộn nhựa` : '',
+          p.photos.length > 1 ? `${p.photos.length} ảnh` : '',
         ]
           .filter(Boolean)
           .join(' · ');
@@ -35,9 +36,9 @@ export function ProductList({
             key={p.id}
             className="product-list-row"
             thumbnail={
-              p.photo ? (
+              p.photos.length > 0 ? (
                 <SpoolPhoto
-                  photo={p.photo}
+                  photo={p.photos[0]}
                   name={p.name}
                   collection="nook_products"
                   onOpen={() => onView(p)}

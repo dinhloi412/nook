@@ -15,7 +15,7 @@ const product: Product = {
   weight: 12,
   printedAt: '2026-12-13',
   createdAt: '2026-12-13T01:00:00Z',
-  photo: null,
+  photos: [],
   notes: 'Private note',
 };
 const path = '/s/' + 'a'.repeat(40);

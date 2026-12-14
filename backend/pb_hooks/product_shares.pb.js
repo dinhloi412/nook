@@ -68,19 +68,22 @@ routerAdd('GET', '/s/{token}', (e) => {
 routerAdd('GET', '/s/{token}/image', (e) => {
   const helper = require(__hooks + '/lib/product_share.js');
   helper.headers(e);
-  const r = helper.resolve($app, e.request.pathValue('token'));
-  if (!r.getString('photo')) throw new NotFoundError();
-  const fs = $app.newFilesystem();
-  try {
-    return fs.serve(
-      e.response,
-      e.request,
-      r.baseFilesPath() + '/' + r.getString('photo'),
-      r.getString('photo'),
-    );
-  } finally {
-    fs.close();
-  }
+  return helper.serveImage(e, $app, e.request.pathValue('token'), '1');
+});
+routerAdd('GET', '/s/{token}/image/{position}', (e) => {
+  const helper = require(__hooks + '/lib/product_share.js');
+  helper.headers(e);
+  return helper.serveImage(e, $app, e.request.pathValue('token'), e.request.pathValue('position'));
+});
+routerAdd('GET', '/s/{token}/thumb/{position}', (e) => {
+  const helper = require(__hooks + '/lib/product_share.js');
+  helper.headers(e);
+  return helper.serveThumbnail(
+    e,
+    $app,
+    e.request.pathValue('token'),
+    e.request.pathValue('position'),
+  );
 });
 
 routerAdd('GET', '/s/{token}/preview.jpg', (e) => {

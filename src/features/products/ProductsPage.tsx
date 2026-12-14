@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Check, Pencil, Plus, RefreshCw, Search, Share2 } from 'lucide-react';
 import type { Spool } from '../inventory/data';
 import { productsFor, productError, productMaterials } from './products';
-import type { Product, ProductDraft, ProductRepository } from './products';
+import type { GalleryItem, Product, ProductDraft, ProductRepository } from './products';
 import { ProductForm } from './ProductForm';
-import { SpoolPhoto } from '../../components/media/SpoolPhoto';
+import { ProductGallery } from './ProductGallery';
 import { Modal } from '../../components/ui/Modal';
 import { ProductNotes } from './ProductNotes';
 import { ProductList } from './ProductList';
@@ -62,12 +62,12 @@ export function ProductsPage({
     const timeout = setTimeout(() => setNotice(''), 4000);
     return () => clearTimeout(timeout);
   }, [notice]);
-  async function save(draft: ProductDraft, photo?: File | null) {
+  async function save(draft: ProductDraft, photos?: GalleryItem[]) {
     if (lock.current) throw new Error('Đang lưu thao tác trước. Vui lòng chờ.');
     lock.current = true;
     setBusy(true);
     try {
-      const result = await repo.save(draft, editor === 'new' ? null : editor, photo);
+      const result = await repo.save(draft, editor === 'new' ? null : editor, photos);
       setItems((old) =>
         [result, ...old.filter((p) => p.id !== result.id)].sort((a, b) =>
           b.createdAt.localeCompare(a.createdAt),
@@ -295,8 +295,8 @@ export function ProductsPage({
             </>
           }
         >
-          {viewing.photo ? (
-            <SpoolPhoto photo={viewing.photo} collection="nook_products" name={viewing.name} full />
+          {viewing.photos.length > 0 ? (
+            <ProductGallery key={viewing.id} photos={viewing.photos} name={viewing.name} />
           ) : (
             <div className="product-detail-placeholder">
               <Box size={48} aria-hidden="true" />

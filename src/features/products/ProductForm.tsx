@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import type { Spool } from '../inventory/data';
-import type { Product, ProductDraft } from './products';
+import type { GalleryItem, Product, ProductDraft } from './products';
 import { Modal } from '../../components/ui/Modal';
-import { PhotoPicker } from '../../components/media/PhotoPicker';
+import { ProductPhotosField } from './ProductPhotosField';
 
 function today() {
   const d = new Date();
@@ -18,7 +18,7 @@ export function ProductForm({
 }: {
   product: Product | null;
   spools: Spool[];
-  save: (draft: ProductDraft, photo?: File | null) => Promise<void>;
+  save: (draft: ProductDraft, photos?: GalleryItem[]) => Promise<void>;
   close: () => void;
 }) {
   const [initial] = useState(() => ({
@@ -37,7 +37,12 @@ export function ProductForm({
   );
   const [filaments, setFilaments] = useState(initialFilaments);
   const [values, setValues] = useState(initial);
-  const [file, setFile] = useState<File | null | undefined>();
+  const [initialPhotos] = useState<GalleryItem[]>(() =>
+    (product?.photos ?? []).map((photo) => photo.fileName),
+  );
+  const [photos, setPhotos] = useState(initialPhotos);
+  const photosChanged =
+    photos.length !== initialPhotos.length || photos.some((item, i) => item !== initialPhotos[i]);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -45,7 +50,7 @@ export function ProductForm({
   const summary = useRef<HTMLDivElement>(null);
   const lock = useRef(false);
   const dirty =
-    file !== undefined ||
+    photosChanged ||
     JSON.stringify(values) !== JSON.stringify(initial) ||
     JSON.stringify(filaments) !== JSON.stringify(initialFilaments);
   const closeDraft = () => {
@@ -130,7 +135,7 @@ export function ProductForm({
             grams: f.grams === '' ? null : Number(f.grams),
           })),
         },
-        file,
+        photosChanged ? photos : undefined,
       );
     } catch (error) {
       setError(
@@ -412,12 +417,13 @@ export function ProductForm({
               </p>
             )}
           </fieldset>
-          <PhotoPicker
-            existing={product?.photo}
-            file={file}
-            onChange={setFile}
+          <ProductPhotosField
+            existing={product?.photos ?? []}
+            value={photos}
+            onChange={setPhotos}
+            changed={photosChanged}
+            onReset={() => setPhotos(initialPhotos)}
             disabled={saving}
-            collection="nook_products"
           />
           <fieldset disabled={saving}>
             <label>

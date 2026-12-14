@@ -1,3 +1,4 @@
+const MAX_PHOTOS = 8;
 function dto(r) {
   const filaments = JSON.parse(r.getString('filaments') || '[]');
   return {
@@ -11,7 +12,7 @@ function dto(r) {
     createdAt: r.getString('createdAt'),
     weight: r.getFloat('weight'),
     revision: r.getInt('revision'),
-    photo: r.getString('photo') ? { recordId: r.id, fileName: r.getString('photo') } : null,
+    photos: r.getStringSlice('photo').map((fileName) => ({ recordId: r.id, fileName })),
   };
 }
 function owned(app, owner, id) {
@@ -26,7 +27,23 @@ function checkRevision(r, revision) {
       'Sản phẩm đã thay đổi trên tab hoặc thiết bị khác. Đóng form và cập nhật bộ sưu tập trước khi sửa tiếp.',
     );
 }
-function save(app, owner, id, body, file) {
+// `order` lists the wanted gallery: a stored file name, or the index of a new upload.
+function gallery(current, order, files) {
+  if (!Array.isArray(order) || order.length > MAX_PHOTOS)
+    throw new BadRequestError('Mỗi sản phẩm tối đa ' + MAX_PHOTOS + ' ảnh.');
+  const used = new Set();
+  const next = order.map((item) => {
+    const photo =
+      typeof item === 'number' ? files[item] : current.includes(item) ? item : undefined;
+    if (!photo || used.has(item)) throw new BadRequestError('Danh sách ảnh không hợp lệ.');
+    used.add(item);
+    return photo;
+  });
+  if (files.some((_, index) => !used.has(index)))
+    throw new BadRequestError('Danh sách ảnh không hợp lệ.');
+  return next;
+}
+function save(app, owner, id, body, files) {
   const data = body.product;
   if (!data || typeof data !== 'object')
     throw new BadRequestError('Thông tin sản phẩm không hợp lệ.');
@@ -109,8 +126,8 @@ function save(app, owner, id, body, file) {
   r.set('weight', data.weight);
   r.set('revision', id ? r.getInt('revision') + 1 : 0);
   if (!id) r.set('createdAt', new Date().toISOString());
-  if (file) r.set('photo', file);
-  else if (body.removePhoto === true) r.set('photo', '');
+  if (body.photoOrder !== undefined || files.length)
+    r.set('photo', gallery(r.getStringSlice('photo'), body.photoOrder, files));
   app.save(r);
   return dto(r);
 }
