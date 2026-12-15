@@ -1,3 +1,4 @@
+import { newId } from '../../lib/id';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Check } from 'lucide-react';
@@ -105,7 +106,7 @@ export function SpoolForm({
       await save(
         {
           ...strings,
-          id: spool?.id ?? crypto.randomUUID(),
+          id: spool?.id ?? newId(),
           weight: +values.weight,
           remaining: +values.remaining,
           price: +values.price,

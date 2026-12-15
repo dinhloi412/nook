@@ -1,3 +1,4 @@
+import { newId } from '../../lib/id';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, RotateCcw, Star, Trash2 } from 'lucide-react';
 import { SpoolPhoto } from '../../components/media/SpoolPhoto';
@@ -41,7 +42,7 @@ export function ProductPhotosField({
   const full = value.length >= MAX_PRODUCT_PHOTOS || preparing;
   function keyOf(item: GalleryItem) {
     if (typeof item === 'string') return item;
-    if (!keys.has(item)) keys.set(item, crypto.randomUUID());
+    if (!keys.has(item)) keys.set(item, newId());
     return keys.get(item)!;
   }
   async function add(input: HTMLInputElement) {

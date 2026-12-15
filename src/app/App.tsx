@@ -1,3 +1,4 @@
+import { newId } from '../lib/id';
 import { Icon } from '../components/ui/Icon';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Topbar } from '../components/layout/Topbar';
@@ -88,7 +89,7 @@ export function Portal({
   }, [message]);
 
   const activity = (text: string): Activity => ({
-    id: crypto.randomUUID(),
+    id: newId(),
     text,
     at: new Date().toISOString(),
   });

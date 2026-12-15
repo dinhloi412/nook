@@ -1,3 +1,4 @@
+import { newId } from '../../lib/id';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
@@ -30,7 +31,7 @@ export function ProductForm({
   }));
   const [initialFilaments] = useState(() =>
     (product?.filaments ?? []).map((f) => ({
-      key: crypto.randomUUID(),
+      key: newId(),
       spoolId: f.spoolId,
       grams: f.grams === null ? '' : String(f.grams),
     })),
@@ -68,7 +69,7 @@ export function ProductForm({
     setErrors((e) => ({ ...e, [`filament-${key}`]: undefined, [`usage-${key}`]: undefined }));
   }
   function addFilament() {
-    const key = crypto.randomUUID();
+    const key = newId();
     setFilaments((rows) => [...rows, { key, spoolId: '', grams: '' }]);
     requestAnimationFrame(() => document.getElementById(`product-filament-${key}`)?.focus());
   }

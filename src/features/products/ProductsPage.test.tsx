@@ -99,6 +99,25 @@ it('shows a short, safe source link without changing the original note', async (
   expect(within(screen.getByRole('dialog')).getByDisplayValue(link)).toBeTruthy();
   expect(items[0].notes).toBe(link);
 });
+it('still works on a plain-HTTP address, where crypto.randomUUID does not exist', async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+  try {
+    render(<Page />);
+    await screen.findByRole('heading', { name: 'Thành phẩm đầu tiên đang chờ bạn' });
+    await user.click(screen.getByRole('button', { name: 'Thêm sản phẩm' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByRole('textbox', { name: /^Tên sản phẩm/ }), 'Móc khóa');
+    await user.click(dialog.getByRole('button', { name: 'Thêm cuộn nhựa' }));
+    await user.upload(
+      dialog.getByLabelText('Chọn ảnh sản phẩm'),
+      new File(['photo'], 'a.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await dialog.findByRole('img', { name: 'Ảnh 1 vừa chọn' })).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 it('adds an illustrated product, edits it, opens its details and confirms deletion without consuming stock', async () => {
   const user = userEvent.setup();
   const original = structuredClone(inventoryFixture.spools);
