@@ -41,3 +41,44 @@ export async function protectedPhotoUrl(
     ...(!full ? { thumb: '800x600f' } : {}),
   });
 }
+export const PHOTO_MAX_EDGE = 2048;
+const PHOTO_RESIZE_ABOVE = 1.5 * 1024 * 1024;
+export function fitWithin(width: number, height: number, max: number) {
+  const scale = Math.min(1, max / Math.max(width, height));
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+/**
+ * Phone photos are 3–12 MB, which is slow to upload over a tunnel. Shrink them
+ * in the browser to a web-friendly JPEG; on any failure the original is kept.
+ */
+export async function preparePhoto(file: File): Promise<File> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size) return file;
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const { width, height } = fitWithin(bitmap.width, bitmap.height, PHOTO_MAX_EDGE);
+    if (width === bitmap.width && file.size <= PHOTO_RESIZE_ABOVE) {
+      bitmap.close();
+      return file;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      bitmap.close();
+      return file;
+    }
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', {
+      type: 'image/jpeg',
+      lastModified: file.lastModified,
+    });
+  } catch {
+    return file;
+  }
+}

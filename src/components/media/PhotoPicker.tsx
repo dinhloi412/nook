@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
 import type { PhotoRef } from '../../features/inventory/data';
-import { PHOTO_ACCEPT, validatePhotoFile } from '../../lib/photos';
+import { PHOTO_ACCEPT, preparePhoto, validatePhotoFile } from '../../lib/photos';
 import { SpoolPhoto } from './SpoolPhoto';
 export function PhotoPicker({
   existing,
@@ -28,10 +28,11 @@ export function PhotoPicker({
     return () => URL.revokeObjectURL(url);
   }, [file]);
   const hasPhoto = Boolean(file || (file === undefined && existing));
-  function select(input: HTMLInputElement) {
-    const next = input.files?.[0];
+  async function select(input: HTMLInputElement) {
+    const picked = input.files?.[0];
     input.value = '';
-    if (!next) return;
+    if (!picked) return;
+    const next = await preparePhoto(picked);
     const error = validatePhotoFile(next);
     setError(error);
     if (!error) onChange(next);

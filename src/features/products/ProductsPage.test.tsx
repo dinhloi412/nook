@@ -124,7 +124,7 @@ it('adds an illustrated product, edits it, opens its details and confirms deleti
   await user.type(dialog.getByRole('textbox', { name: 'Ghi chú' }), 'Layer 0.2 mm');
   const photo = new File(['photo'], 'finished-product.jpg', { type: 'image/jpeg' });
   await user.upload(dialog.getByLabelText('Chọn ảnh sản phẩm'), photo);
-  expect(dialog.getByRole('img', { name: 'Ảnh 1 vừa chọn' })).toBeTruthy();
+  expect(await dialog.findByRole('img', { name: 'Ảnh 1 vừa chọn' })).toBeTruthy();
   await user.click(dialog.getByRole('button', { name: 'Lưu sản phẩm' }));
   await screen.findByRole('heading', { name: 'Chậu cây mini' });
   expect(items[0].weight).toBe(85.5);

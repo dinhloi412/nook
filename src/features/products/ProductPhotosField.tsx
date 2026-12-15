@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, RotateCcw, Star, Trash2 } from 'lucide-react';
 import { SpoolPhoto } from '../../components/media/SpoolPhoto';
-import { PHOTO_ACCEPT, validatePhotoFile } from '../../lib/photos';
+import { PHOTO_ACCEPT, preparePhoto, validatePhotoFile } from '../../lib/photos';
 import type { PhotoRef } from '../inventory/data';
 import { MAX_PRODUCT_PHOTOS } from './products';
 import type { GalleryItem } from './products';
@@ -35,27 +35,34 @@ export function ProductPhotosField({
   const camera = useRef<HTMLInputElement>(null);
   const [keys] = useState(() => new WeakMap<File, string>());
   const [error, setError] = useState('');
-  const full = value.length >= MAX_PRODUCT_PHOTOS;
+  const [preparing, setPreparing] = useState(false);
+  const latest = useRef(value);
+  latest.current = value;
+  const full = value.length >= MAX_PRODUCT_PHOTOS || preparing;
   function keyOf(item: GalleryItem) {
     if (typeof item === 'string') return item;
     if (!keys.has(item)) keys.set(item, crypto.randomUUID());
     return keys.get(item)!;
   }
-  function add(input: HTMLInputElement) {
+  async function add(input: HTMLInputElement) {
     const files = [...(input.files ?? [])];
     input.value = '';
     if (!files.length) return;
+    setPreparing(true);
     const problems = new Set<string>();
-    const valid = files.filter((file) => {
+    const valid: File[] = [];
+    for (const original of files) {
+      const file = await preparePhoto(original);
       const problem = validatePhotoFile(file);
-      if (problem) problems.add(`${file.name}: ${problem}`);
-      return !problem;
-    });
-    const room = MAX_PRODUCT_PHOTOS - value.length;
+      if (problem) problems.add(`${original.name}: ${problem}`);
+      else valid.push(file);
+    }
+    setPreparing(false);
+    const room = MAX_PRODUCT_PHOTOS - latest.current.length;
     if (valid.length > room)
       problems.add(`Mỗi sản phẩm tối đa ${MAX_PRODUCT_PHOTOS} ảnh, phần dư chưa được thêm.`);
     setError([...problems].join(' '));
-    if (valid.length && room > 0) onChange([...value, ...valid.slice(0, room)]);
+    if (valid.length && room > 0) onChange([...latest.current, ...valid.slice(0, room)]);
   }
   function change(next: GalleryItem[]) {
     setError('');
@@ -151,7 +158,7 @@ export function ProductPhotosField({
       <p className="field-help">
         {value.length}/{MAX_PRODUCT_PHOTOS} ảnh · JPG, PNG, WebP · mỗi ảnh tối đa 10 MB.
         <br />
-        Ảnh chỉ được tải lên khi bạn bấm Lưu.
+        Ảnh được thu nhỏ trước khi tải lên và chỉ gửi khi bạn bấm Lưu.
       </p>
       <input
         ref={picker}
@@ -171,6 +178,11 @@ export function ProductPhotosField({
         hidden
         onChange={(e) => add(e.currentTarget)}
       />
+      {preparing && (
+        <p className="field-help" role="status">
+          Đang xử lý ảnh…
+        </p>
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}

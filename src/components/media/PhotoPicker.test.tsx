@@ -20,9 +20,9 @@ it('previews a selected file and revokes the temporary URL when discarded', asyn
   render(<Picker />);
   const file = new File(['photo'], 'my-spool.jpg', { type: 'image/jpeg' });
   await user.upload(screen.getByLabelText('Chọn ảnh thực tế'), file);
-  expect(screen.getByRole('img', { name: 'Ảnh cuộn nhựa vừa chọn' }).getAttribute('src')).toBe(
-    'blob:preview-photo',
-  );
+  expect(
+    (await screen.findByRole('img', { name: 'Ảnh cuộn nhựa vừa chọn' })).getAttribute('src'),
+  ).toBe('blob:preview-photo');
   await user.click(screen.getByRole('button', { name: 'Bỏ ảnh' }));
   expect(screen.queryByRole('img')).toBeNull();
   expect(revoke).toHaveBeenCalledWith('blob:preview-photo');

@@ -467,3 +467,18 @@ dialog .modal-header h2 {
 html {
   scrollbar-gutter: stable;
 }
+/* iOS Safari sizes date inputs from their native control and centres the text. */
+input[type='date'] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+input[type='date']::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  text-align: left;
+}
