@@ -88,8 +88,20 @@
         flex: 0 0 100%;
         scroll-snap-align: start;
       }
+      /* The stage clips outlines, so draw the focus ring as an overlay on the frame edge. */
+      .stage .photo {
+        position: relative;
+      }
       .stage .photo:focus-visible {
-        outline-offset: -5px;
+        outline: 0;
+      }
+      .stage .photo:focus-visible::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border: 3px solid #4f6558;
+        border-radius: 12px;
+        pointer-events: none;
       }
       .thumbs {
         display: flex;
